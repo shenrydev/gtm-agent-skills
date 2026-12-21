@@ -1,0 +1,2 @@
+# Keep line endings the same on every system, so the skill files and samples read the same everywhere.
+* text=auto eol=lf

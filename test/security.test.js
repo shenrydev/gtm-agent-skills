@@ -260,7 +260,8 @@ const HOSTILE = {
 NAMES.forEach((name) => {
   test(`${name}: terminal control characters from a file are never printed`, (t) => {
     const dir = tempDir(t);
-    const input = path.join(dir, `in${ESC}[31m.${name === "utm-audit" ? "txt" : "csv"}`);
+    // Windows refuses control characters in a file name, so the name is plain there.
+    const input = path.join(dir, `in${process.platform === "win32" ? "" : ESC + "[31m"}.${name === "utm-audit" ? "txt" : "csv"}`);
     fs.writeFileSync(input, HOSTILE[name]);
     let extra = SKILLS[name].extra;
     if (name === "icp-scoring") {
