@@ -1,0 +1,36 @@
+{
+  "name": "gtm-agent-skills",
+  "version": "0.1.0",
+  "description": "Six agent skills for go-to-market operations work: pipeline hygiene, speed to lead, account scoring, UTM checks, CRM dedupe and cold email review. No dependencies, no network code.",
+  "private": false,
+  "license": "MIT",
+  "author": "Sean Henry",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shenrydev/gtm-agent-skills.git"
+  },
+  "homepage": "https://github.com/shenrydev/gtm-agent-skills#readme",
+  "bugs": {
+    "url": "https://github.com/shenrydev/gtm-agent-skills/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [
+    "agent-skills",
+    "skills",
+    "gtm",
+    "revops",
+    "sales-ops",
+    "marketing-ops",
+    "pipeline",
+    "speed-to-lead",
+    "lead-scoring",
+    "utm",
+    "csv",
+    "data-quality"
+  ]
+}
