@@ -265,7 +265,7 @@ NAMES.forEach((name) => {
     fs.writeFileSync(input, HOSTILE[name]);
     let extra = SKILLS[name].extra;
     if (name === "icp-scoring") {
-      const rubric = path.join(dir, `rubric${ESC}[31m.json`);
+      const rubric = path.join(dir, process.platform === "win32" ? "rubric.json" : `rubric${ESC}[31m.json`);
       const label = `Lab${ESC}[31mel\u202e`;
       fs.writeFileSync(rubric, JSON.stringify({ name: `Rub${ESC}[2Jric\u009b`, rules: [{ label, column: `Indus${ESC}[31mtry`, test: "equals", value: `Re${ESC}tail`, points: 5 }, { column: "Employees", test: "at_least", value: 1, points: 1 }], tiers: [{ name: `A${ESC}[31m\u2066`, min: 0 }] }));
       extra = ["--rubric", rubric];
