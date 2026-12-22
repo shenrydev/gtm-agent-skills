@@ -2,13 +2,13 @@
 
 [![Tests](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml/badge.svg)](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml)
 
-Six skills that teach a coding agent common go-to-market operations jobs.
+Eight skills that teach a coding agent common go-to-market operations jobs.
 
 A skill is a folder with a `SKILL.md` file that tells an agent when to do a job and exactly how to do it. Some skills also carry a small script, so the agent runs tested code and reports real numbers, and does not make the arithmetic up.
 
-These work with Claude Code and with other agents that read the `SKILL.md` format. Four of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
+These work with Claude Code and with other agents that read the `SKILL.md` format. Six of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
 
-## The six skills
+## The eight skills
 
 | Skill | What it does | Runs |
 |---|---|---|
@@ -16,6 +16,8 @@ These work with Claude Code and with other agents that read the `SKILL.md` forma
 | [speed-to-lead-audit](skills/speed-to-lead-audit) | Measures how long leads wait for a first response, with breakdowns by owner, source, day and hour. | `response-times.js` |
 | [icp-scoring](skills/icp-scoring) | Scores accounts with a points rubric you write, and shows the reason for every point. | `score.js` |
 | [utm-audit](skills/utm-audit) | Checks campaign links for missing, repeated and inconsistently written UTM tags. Never opens a link. | `utm.js` |
+| [lead-routing-audit](skills/lead-routing-audit) | Shows leads with no owner, how leads are spread across owners, and leads sitting with an owner outside their territory. | `routing.js` |
+| [forecast-check](skills/forecast-check) | Flags commit and best case deals whose record does not support the category. Checks record keeping only. Predicts nothing. | `forecast.js` |
 | [crm-dedupe](skills/crm-dedupe) | Finds and merges duplicate records with the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli). | the CLI, through `npx` |
 | [cold-email-review](skills/cold-email-review) | Reviews an outbound email against a checklist and returns a rewrite. | nothing, text only |
 
@@ -68,6 +70,8 @@ Read a skill before you install it. A `SKILL.md` is instructions that your agent
 ## Try it
 
 Each command below runs on the bundled sample file from the root of this repository. The output shown is what the script prints for that sample. The figures are examples from made-up data and say nothing about any real team.
+
+Three of the scripts count days from today: `pipeline.js`, `routing.js` and `forecast.js`. Every command here that runs one of them passes a fixed `--today`, so the output below is the same on any day you run it. A test runs each command exactly as written, and again with the clock moved a year on, and fails if a single character differs.
 
 ### pipeline-hygiene
 
@@ -319,6 +323,173 @@ Rows with problems
 - `--out utm-problems.csv` saves every link that has a problem.
 - Links are read as text. The script has no code that could open one.
 
+### lead-routing-audit
+
+```bash
+node skills/lead-routing-audit/scripts/routing.js skills/lead-routing-audit/sample/leads.csv --rules skills/lead-routing-audit/sample/rules.json --by Territory --assign-hours 24 --today 2026-12-15 --limit 4
+```
+
+```
+File: skills/lead-routing-audit/sample/leads.csv
+Leads: 30 (28 with an owner, 2 with none)
+Today: 2026-12-15
+Columns used: Owner (owner), Territory (territory), Created At (created), Assigned At (assigned), Company (name)
+No owner means: an empty owner cell
+Rules: skills/lead-routing-audit/sample/rules.json ("Example territories"), 4 owners
+An even split is a yardstick, not a target. Routing is often weighted on purpose.
+
+Leads with a problem: 8 of 30 (26.7%)
+
+Problem                             Leads
+No owner                                2
+Territory not in the owner's rules      5
+Took over 24 hours to assign            2
+A lead with two problems is counted in both lines.
+Could not read: 1 assigned date. Those cells were not used.
+
+Spread across owners: 28 leads with an owner, 5 owners. An even split is 5.6 each.
+Owner           Leads  Share       From even  Median to assign
+Juniper Vale       12  42.9%  +6.4 (+114.3%)             2 min
+Marisol Quince      6  21.4%    +0.4 (+7.1%)           1.5 min
+Otto Fenwick        5  17.9%   -0.6 (-10.7%)            17 min
+Bram Thistle        4  14.3%   -1.6 (-28.6%)        8 h 34 min
+Pip Larkin          1   3.6%   -4.6 (-82.1%)          2 d 16 h
+From even is the number of leads above or below an even split, then the same as a share of the even split.
+
+Spread inside each Territory. The even split is between the owners who hold leads there.
+Territory  Owner           Leads   Share  Even split      From even
+West       Juniper Vale        8   88.9%         4.5  +3.5 (+77.8%)
+           Otto Fenwick        1   11.1%         4.5  -3.5 (-77.8%)
+East       Marisol Quince      5   62.5%         2.7  +2.3 (+87.5%)
+           Juniper Vale        2   25.0%         2.7  -0.7 (-25.0%)
+           Bram Thistle        1   12.5%         2.7  -1.7 (-62.5%)
+Central    Otto Fenwick        4   66.7%           2   +2 (+100.0%)
+           Juniper Vale        1   16.7%           2    -1 (-50.0%)
+           Pip Larkin          1   16.7%           2    -1 (-50.0%)
+North      Bram Thistle        3  100.0%           3       0 (0.0%)
+(empty)    Juniper Vale        1  100.0%           1       0 (0.0%)
+South      Marisol Quince      1  100.0%           1       0 (0.0%)
+
+Territory against the rules: 26 leads checked, 21 with an owner who covers the territory, 5 without.
+Owner           Checked  Outside their territories
+Juniper Vale         11                  3 (27.3%)
+Marisol Quince        6                  1 (16.7%)
+Otto Fenwick          5                  1 (20.0%)
+Bram Thistle          4                   0 (0.0%)
+Not checked: 1 lead with no territory value.
+Not checked: leads whose owner is not in the rules: Pip Larkin (1)
+Territories that no owner in the rules covers: South (1)
+
+Time from created to assigned: 26 leads with both times
+Median: 2 min
+90th percentile: 18 h 10 min
+Longest: 2 d 16 h
+Left out of the times: 1 lead has an owner and no assigned time.
+Dates are read as written. No time zone change.
+
+Flagged rows (most problems first, then file order)
+  row 17     Quillfeather Schools | Otto Fenwick | West
+             Territory West is not in the rules for Otto Fenwick (Central). The rules give it to Juniper Vale; Took 1 d 10 h to assign
+  row 7      Embergate Kitchens | Juniper Vale | East
+             Territory East is not in the rules for Juniper Vale (West). The rules give it to Marisol Quince, Bram Thistle
+  row 10     Fernhollow Outfitters | (no owner) | North
+             No owner, created 7 days ago
+  row 13     Mossgiel Hardware | Juniper Vale | Central
+             Territory Central is not in the rules for Juniper Vale (West). The rules give it to Otto Fenwick
+...and 4 more flagged rows. Use --limit or --out to see them all.
+```
+
+The rules are a small JSON file you write, listing the territories each owner usually covers. The sample is at [skills/lead-routing-audit/sample/rules.json](skills/lead-routing-audit/sample/rules.json):
+
+```json
+{
+  "name": "Territories, first draft",
+  "owners": [
+    { "owner": "Ada Example", "territories": ["West", "Mountain"] },
+    { "owner": "Bo Example", "territories": ["East"] }
+  ]
+}
+```
+
+- An even split is a yardstick, not a target. Routing is often weighted on purpose, and the script cannot know that.
+- `--rules` can also be a CSV with an Owner column and a Territory column. Without `--rules` the territory check does not run. An owner who is not in the rules is not checked.
+- `--by` shows the spread inside each value of a column, and can be given up to 3 times.
+- `--assign-hours 24` flags leads that took longer than that to be assigned. There is no default limit.
+- `--unassigned "Unassigned,Lead Queue"` names owner values that mean no owner.
+- `--today` fixes the date used to say how long a lead has had no owner.
+- `--out flagged-leads.csv` saves every flagged row with a "Problems" column.
+
+### forecast-check
+
+```bash
+node skills/forecast-check/scripts/forecast.js skills/forecast-check/sample/opportunities.csv --today 2026-12-15 --period-end 2026-12-31 --limit 4
+```
+
+```
+File: skills/forecast-check/sample/opportunities.csv
+Deals: 22 (20 open, 2 closed)
+Today: 2026-12-15
+Period ends: 2026-12-31
+Columns used: Forecast Category (forecast category), Opportunity Name (name), Stage (stage), Amount (amount), Close Date (close date), Last Activity (last activity), Next Step (next step), Owner (owner), Probability (probability)
+Closed stages: any stage that starts with "Closed", or is "Won" or "Lost"
+Categories read as: commit = commit, committed, commitment; best case = best case, bestcase, best, upside; pipeline = pipeline, pipe; omitted = omitted, omit, excluded, not included
+Stage order: Qualification (10), Discovery (25), Proposal (50), Negotiation (75). Worked out from the median of the probability column for each stage.
+Early for a commit deal: Qualification, Discovery. Those are the stages under 50. That limit is a setting, not a standard. Change it with --commit-probability, or give your own order with --stages.
+This checks record keeping only. It does not predict which deals will close.
+
+Commit deals with a problem: 5 of 9 (55.6%)
+Commit amount on those deals: 135,000 of 293,000 (46.1%)
+Best case deals with a problem: 3 of 6 (50.0%)
+Best case amount on those deals: 40,000 of 87,750.5 (45.6%)
+
+Category     Deals    Amount      Flagged  Amount flagged
+Commit           9   293,000            5         135,000
+Best case        6  87,750.5            3          40,000
+Pipeline         2    34,000  not checked
+Omitted          1    16,000  not checked
+Other value      1     7,500  not checked
+No category      1     8,000  not checked
+Other values in the category column: "Stretch" (1). If one of them means commit or best case, say so with --commit or --best-case.
+
+Problem                           Commit  Amount  Best case  Amount
+Close date in the past                 1  32,000          1   9,000
+Close date after the period ends       1  40,000          1  31,000
+No close date                          1  23,000          0       0
+Commit in an early stage               2  40,000
+No activity in over 30 days            1  32,000          1   9,000
+No activity date                       0       0          0       0
+No next step                           1  32,000          1   9,000
+No amount                              0       0          1       0
+A deal with two problems is counted in both lines.
+Could not read: 1 close date on open deals. Those cells were not checked.
+
+Owner                Commit  Commit flagged    Best case  Best case flagged
+Bram Thistle    118,000 (3)      63,000 (2)   46,500 (2)              0 (0)
+Otto Fenwick     46,000 (2)      46,000 (2)    9,000 (1)          9,000 (1)
+Juniper Vale     84,500 (2)           0 (0)   31,000 (2)         31,000 (2)
+Marisol Quince   44,500 (2)      26,000 (1)  1,250.5 (1)              0 (0)
+Each cell is the amount, then the number of deals in brackets.
+
+Worst rows (commit first, then most problems, then largest amount)
+  row 3      Commit | Tidewater Looms expansion | Proposal | Otto Fenwick | 32,000
+             Close date 2026-11-30 is in the past; No activity in 74 days; No next step
+  row 10     Commit | Hollowbrook Dairy renewal | Negotiation | Bram Thistle | 40,000
+             Close date 2027-01-15 is after the period ends on 2026-12-31
+  row 4      Commit | Bluefin Cabinetry new logo | Discovery | Marisol Quince | 26,000
+             Commit in an early stage (Discovery)
+  row 18     Commit | Kettlecreek Brewing renewal | Negotiation | Bram Thistle | 23,000
+             No close date
+...and 4 more flagged rows. Use --limit or --out to see them all.
+```
+
+- This checks record keeping only. It does not predict which deals will close, and the amount flagged is not an estimate of what will slip.
+- Only commit and best case deals are checked. Other categories are totalled.
+- `--today` fixes the date to measure from. `--period-end` is the last day of the period you are forecasting. Without it, close dates after the period are not checked.
+- `--stages "Qualification,Discovery,Proposal,Negotiation"` gives your stage order, and `--commit-from Proposal` names the earliest stage that supports commit. Without `--stages`, the order is worked out only when the file has a probability column, and the script prints what it worked out.
+- `--commit "Commit,Likely"` and `--best-case "Upside,Probable"` name the values that mean each category in your file.
+- The limits of 30 days without activity and a probability of 50 are settings, not standards.
+- `--out flagged-forecast.csv` saves every flagged row with its problems.
+
 ### crm-dedupe
 
 This skill has no script of its own. It teaches the agent to run the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli), which `npx` downloads from GitHub the first time. The CLI itself makes no network calls. A small sample file is included:
@@ -362,7 +533,7 @@ The agent answers under four headings: what works, what to change, a rewritten v
 
 ## Use the scripts without an agent
 
-The four scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
+The six scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
 
 ```bash
 node skills/pipeline-hygiene/scripts/pipeline.js --help
@@ -404,9 +575,12 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 - Dates are read in two forms: `2026-03-09` and `3/9/2026`, each with an optional time. Other forms, such as "March 9", a two-digit year or a spreadsheet day count, are counted as unreadable and left out. `3/4/2026` is read month first unless you pass `--day-first`.
 - No time zones are applied. If two timestamp columns come from systems in different zones, the gap between them is off by that difference.
 - Amounts are read with a comma as the thousands mark and a period as the decimal mark. Currencies are not converted. Totals over a file that mixes currencies mean nothing.
+- `pipeline.js`, `routing.js` and `forecast.js` count days from `--today`. Leave it out and they use your machine's date and say so on the "Today" line.
 - `pipeline.js` knows only what the export holds. It cannot tell whether a deal is real.
 - `response-times.js` cannot see a call or message that was never logged in the file.
 - `score.js` adds up points you chose. It does not learn from outcomes and does not predict who will buy.
+- `routing.js` shows where leads went, not why. It cannot tell a planned weighting from a broken rule, and an owner with no leads at all is not in the file to be counted.
+- `forecast.js` checks whether a record supports its forecast category. It is not a forecast. A tidy record can still be a deal that does not close.
 - `utm.js` does not check that a link loads, where it leads, or what your reporting tool does with a value. It flags placeholder values in curly braces as unusual characters.
 - The cold-email-review skill is a checklist applied by a language model. It can miss things. It cannot verify a claim, check deliverability, or tell you an email is lawful.
 - A skill is instructions, and an agent can depart from instructions. Check the numbers an agent reports against the script's own output.
