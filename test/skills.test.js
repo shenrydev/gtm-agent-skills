@@ -6,9 +6,39 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const skillsDir = path.join(root, "skills");
-const SKILLS = ["cold-email-review", "crm-dedupe", "icp-scoring", "pipeline-hygiene", "speed-to-lead-audit", "utm-audit"];
-const SCRIPTS = { "pipeline-hygiene": "pipeline.js", "speed-to-lead-audit": "response-times.js", "icp-scoring": "score.js", "utm-audit": "utm.js" };
+const SKILLS = ["cold-email-review", "crm-dedupe", "forecast-check", "icp-scoring", "lead-routing-audit", "pipeline-hygiene", "speed-to-lead-audit", "utm-audit"];
+const SCRIPTS = {
+  "pipeline-hygiene": "pipeline.js",
+  "speed-to-lead-audit": "response-times.js",
+  "icp-scoring": "score.js",
+  "utm-audit": "utm.js",
+  "lead-routing-audit": "routing.js",
+  "forecast-check": "forecast.js",
+};
+// The scripts whose answer depends on what day it is. Each takes --today.
+const DATED = ["forecast-check", "lead-routing-audit", "pipeline-hygiene"];
 const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
+
+// Runs a function with the clock moved a year and a day on, so a number that
+// depends on the calendar shows up as a difference.
+function onAnotherDay(work) {
+  const RealDate = Date;
+  const later = RealDate.now() + 366 * 24 * 60 * 60 * 1000;
+  global.Date = class extends RealDate {
+    constructor(...values) {
+      if (values.length === 0) super(later);
+      else super(...values);
+    }
+    static now() {
+      return later;
+    }
+  };
+  try {
+    return work();
+  } finally {
+    global.Date = RealDate;
+  }
+}
 
 // Splits a SKILL.md into its frontmatter lines and its body.
 function parts(name) {
@@ -18,7 +48,7 @@ function parts(name) {
   return { lines: found[1].split("\n"), body: found[2] };
 }
 
-test("there are exactly six skills, each in its own folder", () => {
+test("there are exactly eight skills, each in its own folder", () => {
   const folders = fs
     .readdirSync(skillsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -102,7 +132,7 @@ test("each script only loads files from its own folder, so a skill works when co
 test("the copies of csv.js and common.js are byte-identical in every skill", () => {
   ["csv.js", "common.js"].forEach((file) => {
     const copies = Object.keys(SCRIPTS).map((name) => fs.readFileSync(path.join(skillsDir, name, "scripts", file)));
-    assert.equal(copies.length, 4);
+    assert.equal(copies.length, 6);
     copies.forEach((copy, index) => assert.ok(copy.equals(copies[0]), `${Object.keys(SCRIPTS)[index]}/scripts/${file} differs from the first copy`));
   });
 });
@@ -159,9 +189,9 @@ test("the README lists every skill and every sample command names a file that ex
 
 test("every sample output in the README is what the script really prints", () => {
   const readme = read("README.md");
-  const runs = { "pipeline.js": "pipeline-hygiene", "response-times.js": "speed-to-lead-audit", "score.js": "icp-scoring", "utm.js": "utm-audit" };
+  const runs = Object.fromEntries(Object.keys(SCRIPTS).map((name) => [SCRIPTS[name], name]));
   const pairs = Array.from(readme.matchAll(/```bash\n(node skills\/[^\n]+)\n```\n\n```\n([\s\S]*?)\n```/g));
-  assert.equal(pairs.length, 5);
+  assert.equal(pairs.length, 7);
   const seen = new Set();
   const before = process.cwd();
   process.chdir(root);
@@ -171,9 +201,18 @@ test("every sample output in the README is what the script really prints", () =>
       const script = path.basename(words[0]);
       seen.add(script);
       const { run } = require(path.join(root, "skills", runs[script], "scripts", script));
-      const out = [];
-      assert.equal(run(words.slice(1), { out: (line) => out.push(line), err: (line) => out.push(line) }), 0, command);
-      const real = out.join("\n");
+      const once = () => {
+        const out = [];
+        assert.equal(run(words.slice(1), { out: (line) => out.push(line), err: (line) => out.push(line) }), 0, command);
+        return out.join("\n");
+      };
+      const real = once();
+      // A year from now the same command still prints the same thing.
+      assert.equal(onAnotherDay(once), real, `README output depends on the calendar for: ${command}`);
+      // The command is run exactly as the README gives it, so a script that
+      // counts days must have been given its date there.
+      assert.doesNotMatch(real, /this machine's date/, `README command falls back on the clock: ${command}`);
+      if (DATED.includes(runs[script])) assert.match(real, /^Today: \d{4}-\d{2}-\d{2}$/m, command);
       // A block is the whole output, or its first lines when the README says so.
       assert.ok(real === shown || real.startsWith(shown + "\n"), `README output is out of date for: ${command}`);
     });
@@ -181,4 +220,70 @@ test("every sample output in the README is what the script really prints", () =>
     process.chdir(before);
   }
   assert.deepEqual(Array.from(seen).sort(), Object.keys(runs).sort());
+});
+
+// The commands a reader is shown, as lists of words: every one in the README
+// and in each SKILL.md that runs one of the scripts.
+function shownCommands(name) {
+  const fromReadme = Array.from(read("README.md").matchAll(/```bash\n([^\n]+)\n```/g), (found) => found[1]).filter((command) => command.startsWith(`node skills/${name}/scripts/${SCRIPTS[name]} `));
+  const fromSkill = Array.from(parts(name).body.matchAll(/```bash\n([^\n]+)\n```/g), (found) => found[1]);
+  return { fromReadme, fromSkill };
+}
+
+test("only the scripts that take --today can read the clock, and only to fill in a missing --today", () => {
+  const takesToday = Object.keys(SCRIPTS).filter((name) => read("skills", name, "scripts", SCRIPTS[name]).includes('"--today"'));
+  assert.deepEqual(takesToday.sort(), DATED);
+  Object.keys(SCRIPTS).forEach((name) => {
+    const code = read("skills", name, "scripts", SCRIPTS[name]);
+    // No script asks for the time itself. The one place that does is localToday in common.js.
+    assert.doesNotMatch(code, /Date\.now|new Date\(\s*\)|performance\.|hrtime/, `${name} reads the clock`);
+    assert.equal(code.includes("localToday"), DATED.includes(name), `${name} and today's date`);
+    if (DATED.includes(name)) {
+      assert.equal((code.match(/localToday/g) || []).length, 1, `${name} reads today's date once`);
+      assert.match(code, /this machine's date\. Pass --today to fix it\./, `${name} says when it used the machine's date`);
+    }
+  });
+  const common = read("skills", "pipeline-hygiene", "scripts", "common.js");
+  assert.equal((common.match(/new Date\(\s*\)/g) || []).length, 1);
+  assert.doesNotMatch(common, /Date\.now|performance\.|hrtime/);
+  assert.match(common.slice(common.indexOf("function localToday("), common.indexOf("function dayNumber(")), /new Date\(\)/);
+});
+
+test("every command shown for a script that counts days passes a fixed --today", () => {
+  DATED.forEach((name) => {
+    const { fromReadme, fromSkill } = shownCommands(name);
+    const commands = fromReadme.concat(fromSkill).filter((command) => !/ --help$/.test(command));
+    assert.ok(fromReadme.length >= 1 && fromSkill.length >= 2, `${name} is shown in the README and its SKILL.md`);
+    commands.forEach((command) => {
+      assert.match(command, / --today \d{4}-\d{2}-\d{2}( |$)/, `no fixed --today in: ${command}`);
+      // Any other date an option takes is written out too, never left to the calendar.
+      (command.match(/ --[a-z-]*(date|end|start|since|until)[a-z-]* \S+/g) || [])
+        .filter((option) => !/^ --(close-date|stage-date) /.test(option))
+        .forEach((option) => assert.match(option, / \d{4}-\d{2}-\d{2}$/, `${option.trim()} in: ${command}`));
+    });
+    // The SKILL.md tells the agent to do the same on the user's file.
+    assert.match(parts(name).body, /always pass it with `--today` so the same file gives the same answer later/, name);
+  });
+});
+
+test("the sample command in every SKILL.md runs as written and gives the same answer on any day", () => {
+  Object.keys(SCRIPTS).forEach((name) => {
+    const home = `~/.claude/skills/${name}/`;
+    const samples = shownCommands(name).fromSkill.filter((command) => command.includes(`${home}sample/`));
+    assert.equal(samples.length, 1, `${name} has one sample command`);
+    const words = samples[0]
+      .split(" ")
+      .slice(2)
+      .map((word) => (word.startsWith(home) ? path.join(skillsDir, name, ...word.slice(home.length).split("/")) : word));
+    const { run } = require(path.join(skillsDir, name, "scripts", SCRIPTS[name]));
+    const once = () => {
+      const out = [];
+      assert.equal(run(words, { out: (line) => out.push(line), err: (line) => out.push(line) }), 0, samples[0]);
+      return out.join("\n");
+    };
+    const real = once();
+    assert.doesNotMatch(real, /this machine's date/, samples[0]);
+    if (DATED.includes(name)) assert.match(real, /^Today: \d{4}-\d{2}-\d{2}$/m, samples[0]);
+    assert.equal(onAnotherDay(once), real, `${name} gives a different answer on another day`);
+  });
 });
