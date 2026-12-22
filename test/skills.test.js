@@ -143,12 +143,19 @@ test("the two skills without a script have none, and say what they do in its pla
     assert.ok(fs.readdirSync(path.join(skillsDir, name, "sample")).length >= 1);
   });
   const dedupe = parts("crm-dedupe");
+  // The tool is fetched at one exact commit, never at "whatever is there today".
+  const pins = dedupe.body.match(/npx \S+/g) || [];
+  assert.ok(pins.length >= 5);
+  pins.forEach((pin) => assert.match(pin, /^npx https:\/\/github\.com\/shenrydev\/dedupe-cli\/archive\/[0-9a-f]{40}\.tar\.gz$/, pin));
+  assert.equal(new Set(pins).size, 1);
+  const PINNED = pins[0];
+  assert.doesNotMatch(dedupe.body, /npx github:|npx -y|@latest/);
   const description = dedupe.lines[1];
   assert.match(description, /downloads the tool from GitHub the first time/);
   assert.match(description, /makes no network calls/);
   assert.match(dedupe.body, /makes no network calls/);
   assert.match(dedupe.body, /Tell the user this before the first run/);
-  ["audit", "check", "clean", "trend"].forEach((command) => assert.ok(dedupe.body.includes(`npx github:shenrydev/dedupe-cli ${command} `), command));
+  ["audit", "check", "clean", "trend"].forEach((command) => assert.ok(dedupe.body.includes(`${PINNED} ${command} `), command));
   assert.match(dedupe.body, /--merge/);
   assert.match(dedupe.body, /--removed removed-rows\.csv/);
   assert.match(dedupe.body, /Strong match/);
@@ -158,7 +165,8 @@ test("the two skills without a script have none, and say what they do in its pla
   (dedupe.body.match(/```bash\n[\s\S]*?```/g) || []).forEach((block) => {
     const lines = block.split("\n").slice(1, -1);
     assert.equal(lines.length, 1);
-    assert.match(lines[0], /^npx github:shenrydev\/dedupe-cli (audit|check|clean|trend) "/);
+    assert.ok(lines[0].startsWith(PINNED + " "), lines[0]);
+    assert.match(lines[0].slice(PINNED.length), /^ (audit|check|clean|trend) "/);
     assert.doesNotMatch(lines[0], /[;&|<>`$]|--force|--include-possible/);
   });
 

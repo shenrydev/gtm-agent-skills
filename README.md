@@ -495,7 +495,7 @@ Worst rows (commit first, then most problems, then largest amount)
 This skill has no script of its own. It teaches the agent to run the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli), which `npx` downloads from GitHub the first time. The CLI itself makes no network calls. A small sample file is included:
 
 ```bash
-npx github:shenrydev/dedupe-cli audit skills/crm-dedupe/sample/accounts.csv
+npx https://github.com/shenrydev/dedupe-cli/archive/9c007db9a93cc749eb91ba385ad3e661f0753bde.tar.gz audit skills/crm-dedupe/sample/accounts.csv
 ```
 
 ```
