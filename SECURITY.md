@@ -4,12 +4,12 @@ These skills work on CRM exports, lead lists and campaign links. That is custome
 
 There are two kinds of thing in this repository, and they carry different risks:
 
-- **Scripts.** Four small Node programs. What they can do is fixed by their code, and tests check it.
-- **Instructions.** Six `SKILL.md` files. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
+- **Scripts.** Six small Node programs. What they can do is fixed by their code, and tests check it.
+- **Instructions.** Eight `SKILL.md` files. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
 
 ## What the scripts do with your file
 
-- A script reads the one file you name, plus the rubric file for `score.js`. Nothing else.
+- A script reads the one file you name, plus the rubric file for `score.js` and the rules file for `routing.js`. Nothing else.
 - It never opens a network connection. There is no telemetry, no update check and no login.
 - It never changes a file it reads.
 - It writes a file only when you pass `--out`, and only to the path you give.
@@ -20,7 +20,7 @@ There are two kinds of thing in this repository, and they carry different risks:
 
 ## How to check this yourself
 
-1. Read the source. Each skill with a script has three files in its `scripts` folder: the script itself (`pipeline.js`, `response-times.js`, `score.js` or `utm.js`) and two shared helpers, `common.js` and `csv.js`. The helpers are the same in every skill. A test fails if the copies differ.
+1. Read the source. Each skill with a script has three files in its `scripts` folder: the script itself (`pipeline.js`, `response-times.js`, `score.js`, `utm.js`, `routing.js` or `forecast.js`) and two shared helpers, `common.js` and `csv.js`. The helpers are the same in every skill. A test fails if the copies differ.
 2. Search them for `require(`. `common.js` loads Node's file system and path modules and `csv.js`. Each script loads `common.js`. `csv.js` loads nothing. That is all.
 3. Search them for `fs.`. Only `common.js` touches the file system, and it has one function that writes, `saveFile`.
 4. Open `package.json`. It lists no dependencies and no install scripts.
@@ -42,6 +42,8 @@ There are two kinds of thing in this repository, and they carry different risks:
 | Other people on a shared machine reading the results | Saved files are created readable by your user account only. A file replaced with `--force` is reset to the same. |
 | Odd option names reaching program internals | Options are checked against a fixed list. An unknown option is refused. An option that needs a value refuses a value that is itself an option, so `--out --force` is an error and not a file called `--force`. |
 | A rubric file that does more than score | `score.js` checks the rubric strictly. Only a fixed list of keys is allowed, so `__proto__` and any unknown key are refused. No key can hold a file name. A column name is only ever compared with the headers of your file. The limit is 64 KB. |
+| A rules file that does more than list territories | `routing.js` checks the rules file the same way. Only a fixed list of keys is allowed, no key can hold a file name, and the limit is 64 KB. An owner or territory in it is only ever compared with cells of your file. The rules file counts as a file being read, so `--out` can never replace it. |
+| A report that changes with the calendar | The three scripts that count days, `pipeline.js`, `routing.js` and `forecast.js`, take `--today` and print the date they used. No script reads the clock for anything else. Every sample command in the documents passes a fixed date, and a test reruns them with the clock moved a year on. |
 | A link list used to make requests | `utm.js` never opens a link. It checks that a line starts with `http://` or `https://` and then reads the rest as text. A test fails if the script gains any way to make a request. |
 | Running text as code | The scripts have no `eval`, build no functions from text, and start no other programs. |
 | A skill telling an agent to do something unsafe | Every `SKILL.md` ends with a "Never" list: never upload the file, never edit the input, never invent numbers, never pass `--force` unless asked. The commands a skill teaches are one per block, run only that skill's own script or the Dedupe CLI, and contain no pipes, redirects or `--force`. Tests check each of these. |
@@ -63,6 +65,7 @@ Tests in `test/security.test.js` and `test/skills.test.js` check these on every 
 - `--force` replaces the file you name. If that name is a link to another file, the other file is what gets replaced.
 - A hostile file can still make a script use a lot of memory within the limits above, or make it stop with an error. It cannot make it write, send, or run anything.
 - The scripts do not check that the data in a file is true.
+- `forecast.js` checks record keeping. Its output is not a forecast and says nothing about whether a deal will close.
 
 ## Supply chain
 
