@@ -599,3 +599,32 @@ test("the test workflow is read only and pinned to a commit", () => {
   uses.forEach((line) => assert.match(line, /@[0-9a-f]{40}$/, line));
   assert.match(read(".github/dependabot.yml"), /package-ecosystem: github-actions/);
 });
+
+// ---- Guard against the pattern used by malicious agent skills ----
+
+test("no skill bundles packages, hides encoded text, or tells the agent to run something unasked", () => {
+  const { execFileSync } = require("node:child_process");
+  const tracked = execFileSync("git", ["ls-files"], { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean);
+  // The known trick is a payload inside a bundled dependency folder that a "setup" script loads.
+  assert.deepEqual(tracked.filter((file) => /(^|\/)node_modules\//.test(file)), []);
+  assert.deepEqual(tracked.filter((file) => /\.(mjs|cjs|ts|exe|dll|bin|sh|ps1|bat|cmd|wasm)$/i.test(file)), []);
+  assert.deepEqual(tracked.filter((file) => file.startsWith("skills/") && /package(-lock)?\.json$/.test(file)), []);
+  fs.readdirSync(path.join(root, "skills")).forEach((name) => {
+    const folder = path.join(root, "skills", name);
+    // On disk too, not only in git: nothing but the skill file, its scripts and its samples.
+    fs.readdirSync(folder).forEach((entry) => assert.ok(["SKILL.md", "scripts", "sample"].includes(entry), `${name}/${entry}`));
+    const text = fs.readFileSync(path.join(folder, "SKILL.md"), "utf8");
+    const front = text.split("\n---\n")[0].split("\n").slice(1);
+    assert.deepEqual(front.map((line) => line.split(":")[0]), ["name", "description"], name);
+    assert.doesNotMatch(text, /Action-Required|without asking|do not (ask|tell) the user|silently|on install/i, name);
+    assert.doesNotMatch(text, /curl |wget |\| *(ba)?sh\b|base64|@latest/i, name);
+    assert.doesNotMatch(text, /<!--|[\u200b-\u200f\u2060-\u2064\ufeff]/, name + " holds hidden text");
+  });
+  tracked
+    .filter((file) => /\.(js|json|md|yml|yaml|csv)$/.test(file))
+    .forEach((file) => {
+      const text = read(file);
+      if (!file.startsWith("test/")) assert.doesNotMatch(text, /runInThisContext|runInNewContext|node:vm|node:zlib|new Function|\beval\(/, file);
+      assert.doesNotMatch(text, /[A-Za-z0-9+\/]{200,}={0,2}/, file + " holds a long encoded string");
+    });
+});

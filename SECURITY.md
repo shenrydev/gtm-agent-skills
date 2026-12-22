@@ -67,10 +67,31 @@ Tests in `test/security.test.js` and `test/skills.test.js` check these on every 
 - The scripts do not check that the data in a file is true.
 - `forecast.js` checks record keeping. Its output is not a forecast and says nothing about whether a deal will close.
 
+## Fake copies and look-alike skills
+
+Malicious agent skills have been published under names that look like real ones. The usual trick: a skill ships a bundled `node_modules` folder, a "setup" or "check" script loads a helper from it, and the helper decodes hidden text and runs it. A high install count on a directory site is not proof of anything.
+
+How this pack is built so you can tell it apart:
+
+- **One source.** The only official copy is `github.com/shenrydev/gtm-agent-skills`. It is not published to a package registry, and I have not listed it on any skills directory. A copy anywhere else is not mine, whatever it is called.
+- **No `node_modules`, anywhere.** If a copy of these skills has one, do not run it.
+- **Each skill folder holds only `SKILL.md`, `scripts/` and `sample/`.** No setup step, no install step, no script that runs on its own.
+- **Every script is plain JavaScript you can read.** No minified code, no encoded text, no `eval`, no `vm`, no child processes, no network.
+- **`SKILL.md` front matter has two fields:** `name` and `description`. No instruction to run anything without asking.
+- **The one download is pinned.** `crm-dedupe` fetches the Dedupe CLI at one exact commit, named in full in the skill. That tool has no dependencies either.
+- **Tests hold all of this in place.** `node --test` fails if any of the above stops being true.
+
+To pin your own copy, note the commit you read and install that one:
+
+```bash
+git -C gtm-agent-skills rev-parse HEAD
+```
+
 ## Supply chain
 
 - Zero dependencies and zero build step. What is in the repository is what runs.
 - Nothing is published to a package registry. You install by copying a folder.
+- The one outside tool, the Dedupe CLI, is fetched at a pinned commit, not at the newest code.
 - The test workflow pins its GitHub Actions to a commit and has read-only permissions.
 - Dependabot keeps those pinned actions current.
 
