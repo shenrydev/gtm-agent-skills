@@ -1,7 +1,7 @@
 {
   "name": "gtm-agent-skills",
-  "version": "0.1.0",
-  "description": "Six agent skills for go-to-market operations work: pipeline hygiene, speed to lead, account scoring, UTM checks, CRM dedupe and cold email review. No dependencies, no network code.",
+  "version": "0.2.0",
+  "description": "Eight agent skills for go-to-market operations work: pipeline hygiene, speed to lead, account scoring, UTM checks, lead routing, forecast checks, CRM dedupe and cold email review. No dependencies, no network code.",
   "private": false,
   "license": "MIT",
   "author": "Sean Henry",
@@ -29,6 +29,8 @@
     "pipeline",
     "speed-to-lead",
     "lead-scoring",
+    "lead-routing",
+    "forecast",
     "utm",
     "csv",
     "data-quality"

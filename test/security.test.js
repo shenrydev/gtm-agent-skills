@@ -13,6 +13,8 @@ const SKILLS = {
   "speed-to-lead-audit": { script: "response-times.js", sample: "leads.csv", extra: ["--by", "Owner"] },
   "icp-scoring": { script: "score.js", sample: "accounts.csv", extra: ["--rubric", path.join(root, "skills", "icp-scoring", "sample", "rubric.json")] },
   "utm-audit": { script: "utm.js", sample: "links.csv", extra: [] },
+  "lead-routing-audit": { script: "routing.js", sample: "leads.csv", extra: ["--rules", path.join(root, "skills", "lead-routing-audit", "sample", "rules.json"), "--today", "2026-12-15"] },
+  "forecast-check": { script: "forecast.js", sample: "opportunities.csv", extra: ["--today", "2026-12-15", "--period-end", "2026-12-31"] },
 };
 const NAMES = Object.keys(SKILLS);
 const sources = NAMES.flatMap((name) => ["csv.js", "common.js", SKILLS[name].script].map((file) => `skills/${name}/scripts/${file}`));
@@ -49,7 +51,7 @@ function allFiles(dir, list) {
 test("there are no dependencies, no install scripts and no lock file", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "gtm-agent-skills");
-  assert.equal(pkg.version, "0.1.0");
+  assert.equal(pkg.version, "0.2.0");
   assert.equal(pkg.private, false);
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.dependencies, undefined);
@@ -63,12 +65,13 @@ test("there are no dependencies, no install scripts and no lock file", () => {
   ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "node_modules"].forEach((name) => assert.equal(fs.existsSync(path.join(root, name)), false, name));
 });
 
-test("the scripts are exactly the twelve files the security document lists", () => {
+test("the scripts are exactly the eighteen files the security document lists", () => {
   const found = allFiles(path.join(root, "skills"), [])
     .filter((file) => /\.(c|m)?js$/.test(file))
     .map((file) => path.relative(root, file).split(path.sep).join("/"))
     .sort();
   assert.deepEqual(found, sources.slice().sort());
+  assert.equal(found.length, 18);
   const security = read("SECURITY.md");
   NAMES.forEach((name) => assert.ok(security.includes("`" + SKILLS[name].script + "`"), `SECURITY.md does not list ${SKILLS[name].script}`));
   assert.ok(security.includes("`common.js`") && security.includes("`csv.js`"));
@@ -219,7 +222,7 @@ test("a file with more than 500,000 rows is refused, not read in part", (t) => {
   const dir = tempDir(t);
   const table = path.join(dir, "long.csv");
   fs.writeFileSync(table, "Amount,Owner,Created At,First Response At,Industry,URL\n" + "1,a,,,x,y\n".repeat(500001));
-  ["pipeline-hygiene", "speed-to-lead-audit", "icp-scoring", "utm-audit"].forEach((name) => {
+  NAMES.forEach((name) => {
     const result = runSkill(name, table, ...SKILLS[name].extra.filter((value) => value !== "--by" && value !== "Owner"));
     assert.equal(result.code, 2, name);
     assert.match(result.err, /has more than 500,000 rows\. Split it and run each part\./, name);
@@ -255,6 +258,19 @@ const HOSTILE = {
     `not${ESC}]0;owned\u0007 a link\u202e\u009b31m`,
     `https://a.example/?UTM_${ESC}Source=1&utm_source=%C2%9B31m&utm_source=2`,
   ].join("\n"),
+  "lead-routing-audit": [
+    `Comp${ESC}[31many,Own${ESC}[31mer,Terri${ESC}]0;owned\u0007tory,Created At,Assigned At`,
+    `Bad${ESC}[2J${ESC}[31m lead,Eve${ESC}[5m\u202e,We${ESC}[31mst,2026-12-01 09:00,2026-12-05 09:00`,
+    `Worse\u009b31m lead,,No${ESC}rth\u2066,2026-12-01 09:00${ESC}[0m,\u0007`,
+    `Queue\u2069 lead,Que${ESC}[31mue,Ea${ESC}st,2026-12-02,`,
+    `Fine lead,Mal\u202e\u009b31mlory,Ea${ESC}st,2026-12-02 10:00,2026-12-02 10:05`,
+  ].join("\n"),
+  "forecast-check": [
+    `Deal Na${ESC}[31mme,Sta${ESC}ge,Forecast Category,Amount,Close Date,Last Activity,Next Step,Owner,Probability`,
+    `Bad${ESC}[2J${ESC}[31m deal,Disc${ESC}]0;owned\u0007overy,Commit,100,2020-01-01,2020-01-01,,Eve${ESC}[5m\u202e,10`,
+    `Worse\u009b31m deal,Open\u2066,Best${ESC} Case,x${ESC}[0m,${ESC}[31m,\u0007,,Mal\u2069lory,x${ESC}`,
+    `Odd deal,Prop${ESC}osal,Str${ESC}[31metch\u202e,5,2030-01-01,2026-12-01,Step,Eve,80`,
+  ].join("\n"),
 };
 
 NAMES.forEach((name) => {
@@ -271,6 +287,12 @@ NAMES.forEach((name) => {
       extra = ["--rubric", rubric];
     }
     if (name === "speed-to-lead-audit") extra = ["--by", "2"];
+    if (name === "lead-routing-audit") {
+      const rules = path.join(dir, process.platform === "win32" ? "rules.json" : `rules${ESC}[31m.json`);
+      fs.writeFileSync(rules, JSON.stringify({ name: `Ru${ESC}[2Jles\u009b`, owners: [{ owner: `Eve${ESC}[5m\u202e`, territories: [`Ea${ESC}st`, `Sou${ESC}[31mth\u2066`] }, { owner: `Tr${ESC}ent`, territories: [`We${ESC}[31mst`] }] }));
+      // The hostile headers match no known name, so the columns are named by position.
+      extra = ["--rules", rules, "--today", "2026-12-15", "--name", "1", "--owner", "2", "--territory", "3", "--by", "3", "--assign-hours", "1", "--unassigned", `Que${ESC}[31mue`];
+    }
     const out = path.join(dir, "out.csv");
     const runs = [[input, ...extra], [input, ...extra, "--limit", "50", "--out", out], [input, ...extra, "--json"]];
     runs.forEach((argv, index) => {
@@ -292,6 +314,26 @@ NAMES.forEach((name) => {
     if (name === "pipeline-hygiene") mistakes.push([input, "--owner", `no${ESC}[31mpe`], [input, "--closed", `x${ESC}[31m`, "--stage", "none"]);
     if (name === "speed-to-lead-audit") mistakes.push([input, "--by", `no${ESC}[31mpe`], [input, "--created", "1", "--responded", "1", "--business-hours", `9${ESC}-17`]);
     if (name === "utm-audit") mistakes.push([input, "--column", `no${ESC}[31mpe`]);
+    if (name === "lead-routing-audit") {
+      const bad = path.join(dir, "bad.json");
+      fs.writeFileSync(bad, JSON.stringify({ [`ke${ESC}[31my\u202e`]: 1, owners: [] }));
+      const twice = path.join(dir, "twice.json");
+      fs.writeFileSync(twice, JSON.stringify({ owners: [{ owner: `Eve${ESC}[31m\u202e`, territories: ["a"] }, { owner: `eve${ESC}[31m\u202e`, territories: ["b"] }] }));
+      const table = path.join(dir, "bad-rules.csv");
+      fs.writeFileSync(table, `Own${ESC}[31mer,Zone\nEve,West\n`);
+      mistakes.push([input, "--rules", bad], [input, "--rules", twice], [input, "--rules", table], [input, "--owner", `no${ESC}[31mpe`], [input, "--by", `no${ESC}[31mpe`], [input, "--today", `2026${ESC}[31m`], [input, "--assign-hours", `1${ESC}`]);
+    }
+    if (name === "forecast-check") {
+      extra = extra.concat(["--name", "1", "--stage", "2"]);
+      mistakes.push(
+        [input, "--category", `no${ESC}[31mpe`],
+        [input, "--stages", `A${ESC}[31m,B\u202e`, "--commit-from", `C${ESC}[31m`],
+        [input, "--commit", `Up${ESC}side\u202e`, "--best-case", `up${ESC}side`],
+        [input, "--period-end", `2026${ESC}[31m`],
+        [input, "--closed", `x${ESC}[31m`, "--stage", "none"],
+        [input, "--commit-probability", `5${ESC}`],
+      );
+    }
     if (name === "icp-scoring") {
       const bad = path.join(dir, "bad.json");
       fs.writeFileSync(bad, JSON.stringify({ [`ke${ESC}[31my\u202e`]: 1, rules: [], tiers: [] }));
@@ -330,6 +372,9 @@ test("formula cells are made safe in every saved file, and plain numbers and pho
     "speed-to-lead-audit": "Lead,Owner,Created At,First Response At\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},${quote(value)},2026-12-07 09:00,${quote(value)}`).join("\n") + "\n",
     "icp-scoring": "Account Name,Industry,Employees\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},${quote(value)},${quote(value)}`).join("\n") + "\n",
     "utm-audit": "Asset,URL\n" + FORMULAS.concat(keep).map((value) => `x,${quote(value)}`).join("\n") + `\nx,${quote("https://a.example/?utm_source==1+1&utm_medium=@x&utm_campaign=-y")}\n`,
+    // Every row took four days to assign, so every row is flagged and saved.
+    "lead-routing-audit": "Company,Owner,Territory,Created At,Assigned At,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},${quote(value)},${quote(value)},2026-12-01 09:00,2026-12-05 09:00,${quote(value)}`).join("\n") + "\n",
+    "forecast-check": "Deal Name,Stage,Forecast Category,Amount,Close Date,Last Activity,Next Step,Owner,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},${quote(value)},Commit,,2020-01-01,2020-01-01,${quote(value)},${quote(value)},${quote(value)}`).join("\n") + "\n",
   };
   NAMES.forEach((name) => {
     const input = path.join(dir, name + ".csv");
@@ -340,6 +385,12 @@ test("formula cells are made safe in every saved file, and plain numbers and pho
       const rubric = path.join(dir, "rubric.json");
       fs.writeFileSync(rubric, JSON.stringify({ rules: [{ label: "=cmd", column: "Industry", test: "is_filled", points: 5 }, { label: "-penalty", column: "Industry", test: "is_filled", points: -9 }], tiers: [{ name: "=A", min: 0 }, { name: "@none", min: -100 }] }));
       extra = ["--rubric", rubric];
+    }
+    if (name === "lead-routing-audit") {
+      // The rules name owners and territories that are formulas themselves, so they reach the Problems cell.
+      const rules = path.join(dir, "rules.json");
+      fs.writeFileSync(rules, JSON.stringify({ owners: Array.from(new Set(FORMULAS.map((value) => value.trim())), (value) => ({ owner: value, territories: ["=elsewhere", "@there"] })) }));
+      extra = ["--rules", rules, "--today", "2026-12-15", "--assign-hours", "1"];
     }
     const result = runSkill(name, input, ...extra, "--out", out);
     assert.equal(result.code, 0, `${name}: ${result.err}`);
@@ -374,7 +425,11 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
     "speed-to-lead-audit": `__proto__,constructor,Created At,First Response At,toString\n${big},__proto__,2026-12-07 09:00,2026-12-07 09:10,1\na,constructor,2026-12-07 09:00,,2\nb,hasOwnProperty,2026-12-07 09:00,${big},3\n`,
     "icp-scoring": `__proto__,constructor,toString,Account Name\n${big},Retail,5,${big}\nvalueOf,__proto__,abc,constructor\n`,
     "utm-audit": `__proto__,constructor,URL\n${big},1,https://a.example/?utm_source=__proto__&utm_medium=constructor&utm_campaign=${big}\nx,2,https://a.example/?utm_source=constructor&utm_medium=__proto__&utm_campaign=toString\nx,3,https://a.example/?__proto__=1&constructor=2\n`,
+    "lead-routing-audit": `__proto__,constructor,Owner,Territory,Created At,Assigned At,toString\n${big},__proto__,__proto__,${big},2026-12-01 09:00,2026-12-03 09:00,1\nsmall,constructor,constructor,__proto__,2026-12-01 09:00,2026-12-03 09:00,2\nx,hasOwnProperty,,valueOf,2026-12-01 09:00,,${big}\n`,
+    "forecast-check": `__proto__,constructor,Stage,Forecast Category,Amount,Close Date,Last Activity,Next Step,Owner,toString\n${big},1,__proto__,Commit,10,2020-01-01,2020-01-01,,__proto__,10\nsmall,1,constructor,commit,10,2020-01-01,2020-01-01,,constructor,90\nx,1,toString,Best Case,10,2020-01-01,2020-01-01,${big},hasOwnProperty,90\ny,1,valueOf,__proto__,10,2020-01-01,2020-01-01,,valueOf,5\n`,
   };
+  const rules = path.join(dir, "rules.json");
+  fs.writeFileSync(rules, JSON.stringify({ owners: [{ owner: "__proto__", territories: ["constructor", "toString"] }, { owner: "constructor", territories: ["__proto__"] }, { owner: "hasOwnProperty", territories: ["valueOf"] }] }));
   const rubric = path.join(dir, "rubric.json");
   fs.writeFileSync(rubric, JSON.stringify({ rules: [{ column: "__proto__", test: "is_filled", points: 1 }, { column: "constructor", test: "equals", value: "__proto__", points: 2 }, { column: "toString", test: "at_least", value: 1, points: 4 }], tiers: [{ name: "constructor", min: 0 }] }));
   const options = {
@@ -382,6 +437,14 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
     "speed-to-lead-audit": [["--by", "constructor", "--by", "__proto__", "--by", "toString"]],
     "icp-scoring": [["--rubric", rubric], ["--rubric", rubric, "--name", "__proto__"]],
     "utm-audit": [[], ["--mediums", "__proto__,constructor"]],
+    "lead-routing-audit": [
+      ["--today", "2026-12-15", "--rules", rules, "--assign-hours", "1"],
+      ["--today", "2026-12-15", "--rules", rules, "--assign-hours", "1", "--owner", "constructor", "--name", "__proto__", "--by", "toString", "--by", "__proto__", "--unassigned", "__proto__,toString"],
+    ],
+    "forecast-check": [
+      ["--today", "2026-12-15"],
+      ["--today", "2026-12-15", "--name", "__proto__", "--probability", "toString", "--owner", "constructor", "--stages", "__proto__,constructor,toString,valueOf", "--commit", "__proto__,commit"],
+    ],
   };
   NAMES.forEach((name) => {
     const input = path.join(dir, name + ".csv");
@@ -402,6 +465,49 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
   assert.deepEqual(Object.keys(Object.prototype), []);
   const owners = JSON.parse(runSkill("pipeline-hygiene", path.join(dir, "pipeline-hygiene.csv"), "--today", "2026-12-15", "--json").out).byOwner.map((entry) => entry.owner);
   assert.deepEqual(owners.sort(), ["__proto__", "constructor", "hasOwnProperty"]);
+  const routed = JSON.parse(runSkill("lead-routing-audit", path.join(dir, "lead-routing-audit.csv"), ...options["lead-routing-audit"][0], "--json").out);
+  assert.deepEqual(routed.spread.rows.map((entry) => entry.owner).sort(), ["__proto__", "constructor"]);
+  assert.equal(routed.noOwner, 1);
+  assert.equal(routed.territory.mismatched, 1);
+  const forecast = JSON.parse(runSkill("forecast-check", path.join(dir, "forecast-check.csv"), "--today", "2026-12-15", "--json").out);
+  assert.deepEqual(forecast.byOwner.map((entry) => entry.owner).sort(), ["__proto__", "constructor", "hasOwnProperty"]);
+  assert.deepEqual(forecast.otherValues, [{ value: "__proto__", deals: 1 }]);
+});
+
+test("a rules file is parsed strictly and can never cause a read or a write", (t) => {
+  const { parseRules } = require("../skills/lead-routing-audit/scripts/routing.js");
+  const dir = tempDir(t);
+  const target = path.join(dir, "should-not-exist.csv");
+  const base = { owners: [{ owner: "Ada", territories: ["West"] }] };
+  assert.equal(parseRules(JSON.stringify(base)).ok, true);
+  ["out", "file", "path", "rules", "force", "leads", "input", "output", "include"].forEach((key) => {
+    assert.equal(parseRules(JSON.stringify(Object.assign({ [key]: target }, base))).ok, false, key);
+    assert.equal(parseRules(JSON.stringify({ owners: [{ owner: "Ada", territories: ["West"], [key]: target }] })).ok, false, key);
+  });
+  assert.equal(parseRules('{"__proto__": {"x": 1}, "owners": [{"owner": "Ada", "territories": ["West"]}]}').ok, false);
+  assert.equal(parseRules('{"owners": [{"owner": "Ada", "territories": ["West"], "__proto__": {"x": 1}}]}').ok, false);
+  const rules = path.join(dir, "rules.json");
+  fs.writeFileSync(rules, JSON.stringify(Object.assign({ out: target, force: true }, base)));
+  const data = path.join(dir, "leads.csv");
+  fs.writeFileSync(data, "Company,Owner,Territory\nNorth,Ada,West\n");
+  const refused = runSkill("lead-routing-audit", data, "--rules", rules);
+  assert.equal(refused.code, 2);
+  assert.match(refused.err, /key that is not allowed: "out"/);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["leads.csv", "rules.json"]);
+  // An owner or territory that looks like a path is only ever compared with cells.
+  fs.writeFileSync(rules, JSON.stringify({ owners: [{ owner: target, territories: [target] }] }));
+  assert.equal(runSkill("lead-routing-audit", data, "--rules", rules, "--today", "2026-12-15").code, 0);
+  assert.equal(fs.existsSync(target), false);
+  // The rules file is an input too, so nothing can be saved over it.
+  const before = fs.readFileSync(rules);
+  const onRules = runSkill("lead-routing-audit", data, "--rules", rules, "--out", rules, "--force");
+  assert.equal(onRules.code, 2);
+  assert.match(onRules.err, /is a file being read/);
+  assert.ok(fs.readFileSync(rules).equals(before));
+  const big = path.join(dir, "big.json");
+  fs.writeFileSync(big, JSON.stringify(Object.assign({ notes: "x".repeat(70000) }, base)));
+  assert.match(runSkill("lead-routing-audit", data, "--rules", big).err, /limit is 64 KB/);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["big.json", "leads.csv", "rules.json"]);
 });
 
 test("a rubric is parsed strictly and can never cause a read or a write", (t) => {
@@ -443,7 +549,7 @@ test("the link checker treats links as text and has no way to open one", () => {
 
 test("the sample files use only reserved example domains and 555-01 phone numbers", () => {
   const samples = allFiles(path.join(root, "skills"), []).filter((file) => file.split(path.sep).includes("sample"));
-  assert.equal(samples.length, 7);
+  assert.equal(samples.length, 10);
   samples.forEach((file) => {
     const text = fs.readFileSync(file, "utf8");
     (text.match(/[a-z0-9.-]+\.[a-z]{2,}\b/gi) || [])
