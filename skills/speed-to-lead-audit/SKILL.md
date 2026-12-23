@@ -40,7 +40,8 @@ Useful options:
 - `--minutes "Response Minutes"` uses a ready-made minutes column and skips the dates.
 - `--day-first` reads 3/4/2026 as 3 April.
 - `--out lead-response-times.csv` saves every lead with its response minutes and a status.
-- `--json` prints the full result. `--help` lists everything.
+- `--help` lists everything.
+- `--json` prints the same numbers as one JSON object. Use it when you will add up, compare or pass on the numbers yourself, so you read them exactly and do not copy them from the text.
 
 To try it with the bundled sample:
 

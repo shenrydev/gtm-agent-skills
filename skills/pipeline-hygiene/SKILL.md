@@ -39,7 +39,7 @@ Useful options:
 - `--closed "Closed Won,Closed Lost,Disqualified"` names the stages that mean a deal is closed. By default a stage is closed when it starts with "Closed", or is "Won" or "Lost".
 - `--out flagged-deals.csv` saves every flagged row with a "Problems" column. Offer this when there are more flagged rows than fit on the screen.
 - `--day-first` reads 3/4/2026 as 3 April.
-- `--json` prints the full result for you to work with.
+- `--json` prints the same numbers as one JSON object. Use it when you will add up, compare or pass on the numbers yourself, so you read them exactly and do not copy them from the text.
 - `--help` lists everything.
 
 To try it with the bundled sample:

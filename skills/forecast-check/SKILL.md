@@ -42,7 +42,8 @@ Useful options:
 - `--stale-days 21` changes the activity limit.
 - `--closed "Closed Won,Closed Lost,Disqualified"` names the stages that mean a deal is closed.
 - `--out flagged-forecast.csv` saves every flagged row with "Category read as" and "Problems" columns. Offer this when there are more flagged rows than fit on the screen.
-- `--day-first` reads 3/4/2026 as 3 April. `--json` prints the full result. `--limit 25` prints more rows. `--help` lists everything.
+- `--day-first` reads 3/4/2026 as 3 April. `--limit 25` prints more rows. `--help` lists everything.
+- `--json` prints the same numbers as one JSON object. Use it when you will add up, compare or pass on the numbers yourself, so you read them exactly and do not copy them from the text.
 
 To try it with the bundled sample:
 

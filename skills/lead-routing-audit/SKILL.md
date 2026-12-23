@@ -65,7 +65,8 @@ Useful options:
 - `--unassigned "Unassigned,Lead Queue"` names owner values that mean no owner. An empty cell always does.
 - `--out flagged-leads.csv` saves every flagged row with a "Problems" column. Offer this when there are more flagged rows than fit on the screen.
 - `--day-first` reads 3/4/2026 as 3 April.
-- `--json` prints the full result for you to work with. `--limit 25` prints more flagged rows. `--help` lists everything.
+- `--limit 25` prints more flagged rows. `--help` lists everything.
+- `--json` prints the same numbers as one JSON object. Use it when you will add up, compare or pass on the numbers yourself, so you read them exactly and do not copy them from the text.
 
 To try it with the bundled sample:
 

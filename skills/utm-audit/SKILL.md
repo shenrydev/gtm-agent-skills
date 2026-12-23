@@ -38,7 +38,8 @@ Useful options:
 - `--column "Final URL"` names the CSV column that holds the links, by header or position.
 - `--mediums email,cpc,paid_social,organic_social` replaces the default allowed list with the user's own.
 - `--out utm-problems.csv` saves every link that has a problem, with the problems listed.
-- `--limit 50` prints more rows. `--json` prints everything. `--help` lists the options.
+- `--limit 50` prints more rows. `--help` lists the options.
+- `--json` prints the same numbers as one JSON object. Use it when you will add up, compare or pass on the numbers yourself, so you read them exactly and do not copy them from the text.
 
 To try it with the bundled sample:
 

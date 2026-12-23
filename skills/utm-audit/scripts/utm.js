@@ -221,6 +221,7 @@ function body(file, options, session) {
         file,
         source: read.source,
         links: result.total,
+        rowsWithNoLink: read.empty || 0,
         withProblems: result.flagged.length,
         problems: result.problems.map((problem) => ({ problem: problem.label, links: problem.links })),
         writtenMoreThanOneWay: result.variants,

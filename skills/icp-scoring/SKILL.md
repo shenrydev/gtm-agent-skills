@@ -82,7 +82,8 @@ For a project install the path starts with `.claude/skills/` in place of `~/.cla
 
 - `--out scored-accounts.csv` saves every account with Score, Tier and Reasons columns.
 - `--name "Company"` names the column that identifies each account.
-- `--limit 25` prints more of the top accounts. `--json` prints everything. `--help` lists the options.
+- `--limit 25` prints more of the top accounts. `--help` lists the options.
+- `--json` prints the same numbers as one JSON object. Use it when you will add up, compare or pass on the numbers yourself, so you read them exactly and do not copy them from the text.
 
 To try it with the bundled sample:
 
