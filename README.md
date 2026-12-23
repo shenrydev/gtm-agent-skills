@@ -2,13 +2,13 @@
 
 [![Tests](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml/badge.svg)](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml)
 
-Eight skills that teach a coding agent common go-to-market operations jobs.
+Ten skills that teach a coding agent common go-to-market operations jobs.
 
 A skill is a folder with a `SKILL.md` file that tells an agent when to do a job and exactly how to do it. Some skills also carry a small script, so the agent runs tested code and reports real numbers, and does not make the arithmetic up.
 
-These work with Claude Code and with other agents that read the `SKILL.md` format. Six of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
+These work with Claude Code and with other agents that read the `SKILL.md` format. Eight of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
 
-## The eight skills
+## The ten skills
 
 | Skill | What it does | Runs |
 |---|---|---|
@@ -18,6 +18,8 @@ These work with Claude Code and with other agents that read the `SKILL.md` forma
 | [utm-audit](skills/utm-audit) | Checks campaign links for missing, repeated and inconsistently written UTM tags. Never opens a link. | `utm.js` |
 | [lead-routing-audit](skills/lead-routing-audit) | Shows leads with no owner, how leads are spread across owners, and leads sitting with an owner outside their territory. | `routing.js` |
 | [forecast-check](skills/forecast-check) | Flags commit and best case deals whose record does not support the category. Checks record keeping only. Predicts nothing. | `forecast.js` |
+| [territory-balance](skills/territory-balance) | Shows how evenly accounts, and the value on them, are spread across owners or territories, with two plain measures of imbalance. | `balance.js` |
+| [win-loss-summary](skills/win-loss-summary) | Summarizes closed deals: win rate by deals and by amount, days to close, loss reasons, and win rate by one column, with small-sample warnings. | `win-loss.js` |
 | [crm-dedupe](skills/crm-dedupe) | Finds and merges duplicate records with the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli). | the CLI, through `npx` |
 | [cold-email-review](skills/cold-email-review) | Reviews an outbound email against a checklist and returns a rewrite. | nothing, text only |
 
@@ -71,7 +73,7 @@ Read a skill before you install it. A `SKILL.md` is instructions that your agent
 
 Each command below runs on the bundled sample file from the root of this repository. The output shown is what the script prints for that sample. The figures are examples from made-up data and say nothing about any real team.
 
-Three of the scripts count days from today: `pipeline.js`, `routing.js` and `forecast.js`. Every command here that runs one of them passes a fixed `--today`, so the output below is the same on any day you run it. A test runs each command exactly as written, and again with the clock moved a year on, and fails if a single character differs.
+Four of the scripts use today's date: `pipeline.js`, `routing.js`, `forecast.js` and `win-loss.js`. Every command here that runs one of them passes a fixed `--today`, so the output below is the same on any day you run it. A test runs each command exactly as written, and again with the clock moved a year on, and fails if a single character differs.
 
 ### pipeline-hygiene
 
@@ -490,6 +492,124 @@ Worst rows (commit first, then most problems, then largest amount)
 - The limits of 30 days without activity and a probability of 50 are settings, not standards.
 - `--out flagged-forecast.csv` saves every flagged row with its problems.
 
+### territory-balance
+
+```bash
+node skills/territory-balance/scripts/balance.js skills/territory-balance/sample/accounts.csv --value Employees --value Pipeline
+```
+
+```
+File: skills/territory-balance/sample/accounts.csv
+Accounts: 25 (23 with an owner, 2 with none)
+Columns used: Owner (owner), Employees (value), Pipeline (value)
+No owner means: an empty owner cell
+An even split is a yardstick, not a target. Books are often weighted on purpose.
+
+Accounts across owners: 23 accounts with an owner, 5 owners. An even split is 4.6 each.
+Owner           Accounts  Share  From even
+Juniper Vale           9  39.1%       +4.4
+Marisol Quince         5  21.7%       +0.4
+Otto Fenwick           5  21.7%       +0.4
+Bram Thistle           3  13.0%       -1.6
+Pip Larkin             1   4.3%       -3.6
+Most: Juniper Vale, 9 (39.1%)
+Fewest: Pip Larkin, 1 (4.3%)
+Most to fewest: 9 to 1
+Out of place: 22.6%
+
+Employees across owners: 6,360 in total. An even split is 1,272 each.
+Owner           Employees  Share  From even  Per account
+Marisol Quince      3,545  55.7%     +2,273          709
+Juniper Vale        2,190  34.4%       +918        243.3
+Otto Fenwick          460   7.2%       -812           92
+Bram Thistle          130   2.0%     -1,142         43.3
+Pip Larkin             35   0.6%     -1,237           35
+Most: Marisol Quince, 3,545 (55.7%)
+Fewest: Pip Larkin, 35 (0.6%)
+Most to fewest: 101.3 to 1
+Out of place: 50.2%
+Not counted in Employees: 1 cell that is not a number. Those accounts still count as accounts.
+Employees on accounts with no owner: 72. It is not in the total above.
+
+Pipeline across owners: 552,000 in total. An even split is 110,400 each.
+Owner           Pipeline  Share  From even  Per account
+Juniper Vale     227,000  41.1%   +116,600     25,222.2
+Marisol Quince   191,500  34.7%    +81,100       38,300
+Otto Fenwick      88,000  15.9%    -22,400       17,600
+Bram Thistle      39,000   7.1%    -71,400       13,000
+Pip Larkin         6,500   1.2%   -103,900        6,500
+Most: Juniper Vale, 227,000 (41.1%)
+Fewest: Pip Larkin, 6,500 (1.2%)
+Most to fewest: 34.9 to 1
+Out of place: 35.8%
+Not counted in Pipeline: 2 empty cells. Those accounts still count as accounts.
+Pipeline on accounts with no owner: 13,500. It is not in the total above.
+
+From even is how far an owner is above or below an even split.
+Most to fewest is the largest total divided by the smallest. 1 to 1 is even.
+Out of place is the share that would have to change owner for every owner to hold the same. 0.0% is even.
+With fewer than 10 accounts per owner, moving a few accounts changes these numbers a lot.
+```
+
+- `--owner Territory` compares another column. The owner column is guessed and printed.
+- `--value` names a number column to total per owner, and can be given up to 5 times. Without it only accounts are counted.
+- "Most to fewest" is the largest owner's total divided by the smallest owner's. "Out of place" is the share that would have to change owner for every owner to hold the same.
+- An even split is a yardstick, not a target. Books are often weighted on purpose, and the script cannot know that.
+- `--unassigned "Unassigned,House"` names owner values that mean no owner.
+- `--out balance.csv` saves one row per owner with every count and share.
+
+### win-loss-summary
+
+```bash
+node skills/win-loss-summary/scripts/win-loss.js skills/win-loss-summary/sample/opportunities.csv --today 2026-12-15 --by Source
+```
+
+```
+File: skills/win-loss-summary/sample/opportunities.csv
+Deals: 42 (18 won, 20 lost, 2 not closed, 2 left out)
+Today: 2026-12-15
+Period: every close date up to 2026-12-15
+Columns used: Stage (outcome), Amount (amount), Close Date (close date), Created Date (created), Loss Reason (loss reason), Source (group)
+Won means: any value with the word "won" in it
+Lost means: any value with the word "lost" in it
+Left out: 2 won or lost deals (1 with a close date that could not be read, 1 closed after the period). Every number below is for the other 38.
+This describes deals that already closed. It does not predict the next one.
+
+Win rate by deals: 47.4% (18 won of 38 closed)
+Win rate by amount: 46.2% (408,500 won of 883,500 closed)
+
+Days from created to closed
+Outcome  Deals  Average  Median  Shortest  Longest
+Won         18     49.2    46.5        21       78
+Lost        19     74.1      68        31      122
+Left out of the days: 1 with no created date.
+
+Loss reasons: 20 lost deals
+Reason              Lost  Share of lost   Amount
+No decision            6          30.0%  149,000
+Price                  6          30.0%   87,000
+Timing                 2          10.0%   94,000
+(no reason given)      2          10.0%   72,000
+Chose a competitor     2          10.0%   50,500
+Missing feature        2          10.0%   22,500
+
+Win rate by Source
+Source    Closed  Won  Lost  Win rate  Won amount  By amount
+Inbound       12    6     6     50.0%     101,000      40.7%
+Outbound      12    3     9     25.0%      74,000      22.9%
+Referral       8    6     2     75.0%     166,500      78.2%  small sample
+Event          3    1     2     33.3%      23,000      45.1%  small sample
+Partner        3    2     1     66.7%      44,000      90.7%  small sample
+Small sample: 3 values have under 10 closed deals. Do not rank on those rates.
+```
+
+- `--today` is the last day counted. `--from` and `--to` set a range of close dates, and `--days 90` counts the 90 days up to `--today`.
+- `--by` shows the win rate for each value of one column, such as Source or Owner.
+- `--won "Closed Won,Signed"` and `--lost "Closed Lost,Disqualified"` name the values that mean each outcome.
+- `--min-sample` sets how many closed deals a rate needs before it is shown without a warning. The default of 10 is a setting, not a standard.
+- `--out counted-deals.csv` saves every counted deal with "Outcome" and "Cycle days" columns.
+- This describes deals that already closed. It does not predict the next one.
+
 ### crm-dedupe
 
 This skill has no script of its own. It teaches the agent to run the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli), which `npx` downloads from GitHub the first time. The CLI itself makes no network calls. A small sample file is included:
@@ -533,7 +653,7 @@ The agent answers under four headings: what works, what to change, a rewritten v
 
 ## Use the scripts without an agent
 
-The six scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
+The eight scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
 
 ```bash
 node skills/pipeline-hygiene/scripts/pipeline.js --help
@@ -545,13 +665,53 @@ Every script takes one input file and has the same core options:
 |---|---|
 | `--out <file.csv>` | Save results to a new file. Nothing is saved without it. |
 | `--force` | Allow `--out` to replace a file that exists. |
-| `--json` | Print the result as JSON, for another program to read. |
+| `--json` | Print the result as one JSON object, for an agent or another program to read. |
 | `--limit <n>` | How many rows to print. |
 | `--help` | Show every option. |
 
 Columns are guessed from the header row and printed, so you can see what was used. A header has to be one of the names a script knows, in full. A header that only contains a familiar word is not taken. To choose a column yourself, give its header text or its position, where 1 is the first column.
 
 Exit codes: `0` done, `2` could not run.
+
+### JSON output
+
+Every script takes `--json`. It prints one JSON object in place of the text report, with the same counts, totals and rates. Use it when an agent or another program reads the result, so nothing has to be picked out of a table. The text report is still what you get without it. These are the first lines for the territory sample:
+
+```bash
+node skills/territory-balance/scripts/balance.js skills/territory-balance/sample/accounts.csv --json
+```
+
+```json
+{
+  "file": "skills/territory-balance/sample/accounts.csv",
+  "columns": {
+    "owner": "Owner",
+    "values": []
+  },
+  "unassignedValues": [],
+  "accounts": 25,
+  "withOwner": 23,
+  "noOwner": 2,
+  "owners": 5,
+  "measures": [
+    {
+      "measure": "Accounts",
+      "total": 23,
+      "owners": 5,
+      "evenSplit": 4.6,
+      "most": {
+        "owner": "Juniper Vale",
+        "total": 9,
+        "share": 39.1
+      },
+      "fewest": {
+        "owner": "Pip Larkin",
+```
+
+- Every object has `file`, and `saved`, which is the `--out` path or `null`.
+- In `balance.js` and `win-loss.js` a rate or share is a number of percent with one decimal place, such as `39.1`. The other scripts give the counts behind each percentage.
+- A time is a number of minutes or days, not written out as "2 h 5 min".
+- Text from your file is escaped, so the output is safe to print to a terminal.
 
 ## Privacy and safety
 
@@ -575,11 +735,13 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 - Dates are read in two forms: `2026-03-09` and `3/9/2026`, each with an optional time. Other forms, such as "March 9", a two-digit year or a spreadsheet day count, are counted as unreadable and left out. `3/4/2026` is read month first unless you pass `--day-first`.
 - No time zones are applied. If two timestamp columns come from systems in different zones, the gap between them is off by that difference.
 - Amounts are read with a comma as the thousands mark and a period as the decimal mark. Currencies are not converted. Totals over a file that mixes currencies mean nothing.
-- `pipeline.js`, `routing.js` and `forecast.js` count days from `--today`. Leave it out and they use your machine's date and say so on the "Today" line.
+- `pipeline.js`, `routing.js` and `forecast.js` count days from `--today`, and `win-loss.js` counts no deal closed after it. Leave it out and they use your machine's date and say so on the "Today" line.
 - `pipeline.js` knows only what the export holds. It cannot tell whether a deal is real.
 - `response-times.js` cannot see a call or message that was never logged in the file.
 - `score.js` adds up points you chose. It does not learn from outcomes and does not predict who will buy.
 - `routing.js` shows where leads went, not why. It cannot tell a planned weighting from a broken rule, and an owner with no leads at all is not in the file to be counted.
+- `balance.js` shows where accounts sit, not why. It cannot tell a planned weighting from a lopsided book, and an owner with no accounts at all is not in the file to be counted.
+- `win-loss.js` counts what the records say. A loss reason is whatever was typed in, a small group gives a rate that one deal can swing, and a past win rate is not a forecast.
 - `forecast.js` checks whether a record supports its forecast category. It is not a forecast. A tidy record can still be a deal that does not close.
 - `utm.js` does not check that a link loads, where it leads, or what your reporting tool does with a value. It flags placeholder values in curly braces as unusual characters.
 - The cold-email-review skill is a checklist applied by a language model. It can miss things. It cannot verify a claim, check deliverability, or tell you an email is lawful.
