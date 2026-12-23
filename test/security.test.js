@@ -15,6 +15,8 @@ const SKILLS = {
   "utm-audit": { script: "utm.js", sample: "links.csv", extra: [] },
   "lead-routing-audit": { script: "routing.js", sample: "leads.csv", extra: ["--rules", path.join(root, "skills", "lead-routing-audit", "sample", "rules.json"), "--today", "2026-12-15"] },
   "forecast-check": { script: "forecast.js", sample: "opportunities.csv", extra: ["--today", "2026-12-15", "--period-end", "2026-12-31"] },
+  "territory-balance": { script: "balance.js", sample: "accounts.csv", extra: ["--value", "Employees"] },
+  "win-loss-summary": { script: "win-loss.js", sample: "opportunities.csv", extra: ["--today", "2026-12-15", "--from", "2026-07-01"] },
 };
 const NAMES = Object.keys(SKILLS);
 const sources = NAMES.flatMap((name) => ["csv.js", "common.js", SKILLS[name].script].map((file) => `skills/${name}/scripts/${file}`));
@@ -51,7 +53,7 @@ function allFiles(dir, list) {
 test("there are no dependencies, no install scripts and no lock file", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "gtm-agent-skills");
-  assert.equal(pkg.version, "0.2.0");
+  assert.equal(pkg.version, "0.3.0");
   assert.equal(pkg.private, false);
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.dependencies, undefined);
@@ -65,13 +67,13 @@ test("there are no dependencies, no install scripts and no lock file", () => {
   ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "node_modules"].forEach((name) => assert.equal(fs.existsSync(path.join(root, name)), false, name));
 });
 
-test("the scripts are exactly the eighteen files the security document lists", () => {
+test("the scripts are exactly the twenty-four files the security document lists", () => {
   const found = allFiles(path.join(root, "skills"), [])
     .filter((file) => /\.(c|m)?js$/.test(file))
     .map((file) => path.relative(root, file).split(path.sep).join("/"))
     .sort();
   assert.deepEqual(found, sources.slice().sort());
-  assert.equal(found.length, 18);
+  assert.equal(found.length, 24);
   const security = read("SECURITY.md");
   NAMES.forEach((name) => assert.ok(security.includes("`" + SKILLS[name].script + "`"), `SECURITY.md does not list ${SKILLS[name].script}`));
   assert.ok(security.includes("`common.js`") && security.includes("`csv.js`"));
@@ -271,6 +273,20 @@ const HOSTILE = {
     `Worse\u009b31m deal,Open\u2066,Best${ESC} Case,x${ESC}[0m,${ESC}[31m,\u0007,,Mal\u2069lory,x${ESC}`,
     `Odd deal,Prop${ESC}osal,Str${ESC}[31metch\u202e,5,2030-01-01,2026-12-01,Step,Eve,80`,
   ].join("\n"),
+  "territory-balance": [
+    `Acc${ESC}[31mount,Own${ESC}[31mer,Emplo${ESC}]0;owned\u0007yees`,
+    `Bad${ESC}[2J account,Eve${ESC}[5m\u202e,100`,
+    `Worse\u009b31m account,Mal\u2069lory\u2066,x${ESC}[0m`,
+    `Queue account,Que${ESC}[31mue,5`,
+    `Fine account,Eve${ESC}[5m\u202e,40`,
+  ].join("\n"),
+  "win-loss-summary": [
+    `Deal Na${ESC}[31mme,Sta${ESC}ge,Amo${ESC}unt,Close${ESC}[31m Date,Crea${ESC}ted,Rea${ESC}]0;owned\u0007son,Sou${ESC}[31mrce`,
+    `Bad${ESC}[2J deal,Closed Lost,100,2026-08-01,2026-07-01,Pri${ESC}[5mce\u202e,In${ESC}bound`,
+    `Worse\u009b31m deal,Closed Won,x${ESC}[0m,2026-08-02,${ESC}[31m,,Out\u2066bound\u2069`,
+    `Odd deal,Closed Lost,5,\u0007,2026-07-01,No${ESC} decision,In${ESC}bound`,
+    `Open deal,Prop${ESC}osal,5,2026-08-03,2026-07-01,,Eve${ESC}nt`,
+  ].join("\n"),
 };
 
 NAMES.forEach((name) => {
@@ -293,6 +309,9 @@ NAMES.forEach((name) => {
       // The hostile headers match no known name, so the columns are named by position.
       extra = ["--rules", rules, "--today", "2026-12-15", "--name", "1", "--owner", "2", "--territory", "3", "--by", "3", "--assign-hours", "1", "--unassigned", `Que${ESC}[31mue`];
     }
+    // The hostile headers match no known name, so the columns are named by position.
+    if (name === "territory-balance") extra = ["--owner", "2", "--value", "3", "--unassigned", `Que${ESC}[31mue`];
+    if (name === "win-loss-summary") extra = ["--today", "2026-12-15", "--outcome", "2", "--amount", "3", "--close-date", "4", "--created", "5", "--loss-reason", "6", "--by", "7"];
     const out = path.join(dir, "out.csv");
     const runs = [[input, ...extra], [input, ...extra, "--limit", "50", "--out", out], [input, ...extra, "--json"]];
     runs.forEach((argv, index) => {
@@ -332,6 +351,18 @@ NAMES.forEach((name) => {
         [input, "--period-end", `2026${ESC}[31m`],
         [input, "--closed", `x${ESC}[31m`, "--stage", "none"],
         [input, "--commit-probability", `5${ESC}`],
+      );
+    }
+    if (name === "territory-balance") mistakes.push([input, "--owner", `no${ESC}[31mpe`], [input, "--owner", "2", "--value", `no${ESC}[31mpe`], [input, "--owner", "2", "--value", "2"], [input, "--owner", "2", "--unassigned", ","]);
+    if (name === "win-loss-summary") {
+      mistakes.push(
+        [input, "--outcome", `no${ESC}[31mpe`],
+        [input, "--outcome", "2", "--by", `no${ESC}[31mpe`],
+        [input, "--outcome", "2", "--today", `2026${ESC}[31m`],
+        [input, "--outcome", "2", "--close-date", "4", "--from", `2026${ESC}[31m`],
+        [input, "--outcome", "2", "--close-date", "4", "--days", `9${ESC}`],
+        [input, "--outcome", "2", "--min-sample", `9${ESC}`],
+        [input, "--outcome", "2", "--won", `a${ESC}`, "--lost", `A${ESC}`],
       );
     }
     if (name === "icp-scoring") {
@@ -375,6 +406,9 @@ test("formula cells are made safe in every saved file, and plain numbers and pho
     // Every row took four days to assign, so every row is flagged and saved.
     "lead-routing-audit": "Company,Owner,Territory,Created At,Assigned At,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},${quote(value)},${quote(value)},2026-12-01 09:00,2026-12-05 09:00,${quote(value)}`).join("\n") + "\n",
     "forecast-check": "Deal Name,Stage,Forecast Category,Amount,Close Date,Last Activity,Next Step,Owner,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},${quote(value)},Commit,,2020-01-01,2020-01-01,${quote(value)},${quote(value)},${quote(value)}`).join("\n") + "\n",
+    // The saved file has one row per owner, so the owner cell is where a formula could land.
+    "territory-balance": "Account Name,Owner,Employees\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},${quote(value)},10`).join("\n") + "\n",
+    "win-loss-summary": "Deal Name,Stage,Amount,Close Date,Created Date,Loss Reason,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},Closed Lost,,2026-08-01,2026-07-01,${quote(value)},${quote(value)}`).join("\n") + "\n",
   };
   NAMES.forEach((name) => {
     const input = path.join(dir, name + ".csv");
@@ -407,9 +441,10 @@ test("formula cells are made safe in every saved file, and plain numbers and pho
       }),
     );
     assert.ok(kept >= 3, `${name} kept ${kept} plain signed values as typed`);
-    // The link checker trims each link, so a leading tab is gone before the cell is saved.
+    // The link checker trims each link, and the balance report trims each owner name,
+    // so a leading tab is gone before the cell is saved.
     FORMULAS.forEach((formula) => {
-      const wanted = "'" + (name === "utm-audit" ? formula.trim() : formula);
+      const wanted = "'" + (name === "utm-audit" || name === "territory-balance" ? formula.trim() : formula);
       assert.ok(saved.rows.some((row) => row.includes(wanted)), `${name} lost ${JSON.stringify(formula)}`);
     });
     // The raw file has no line that starts a cell with a formula character either.
@@ -427,6 +462,8 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
     "utm-audit": `__proto__,constructor,URL\n${big},1,https://a.example/?utm_source=__proto__&utm_medium=constructor&utm_campaign=${big}\nx,2,https://a.example/?utm_source=constructor&utm_medium=__proto__&utm_campaign=toString\nx,3,https://a.example/?__proto__=1&constructor=2\n`,
     "lead-routing-audit": `__proto__,constructor,Owner,Territory,Created At,Assigned At,toString\n${big},__proto__,__proto__,${big},2026-12-01 09:00,2026-12-03 09:00,1\nsmall,constructor,constructor,__proto__,2026-12-01 09:00,2026-12-03 09:00,2\nx,hasOwnProperty,,valueOf,2026-12-01 09:00,,${big}\n`,
     "forecast-check": `__proto__,constructor,Stage,Forecast Category,Amount,Close Date,Last Activity,Next Step,Owner,toString\n${big},1,__proto__,Commit,10,2020-01-01,2020-01-01,,__proto__,10\nsmall,1,constructor,commit,10,2020-01-01,2020-01-01,,constructor,90\nx,1,toString,Best Case,10,2020-01-01,2020-01-01,${big},hasOwnProperty,90\ny,1,valueOf,__proto__,10,2020-01-01,2020-01-01,,valueOf,5\n`,
+    "territory-balance": `__proto__,constructor,Owner,toString\n${big},1,${big},5\nsmall,1,__proto__,7\nx,2,constructor,3\ny,2,hasOwnProperty,1\n`,
+    "win-loss-summary": `__proto__,constructor,Stage,Amount,Close Date,Created Date,Loss Reason,toString\n${big},1,Closed Lost,10,2026-08-01,2026-07-01,__proto__,__proto__\nsmall,1,Closed Won,10,2026-08-01,2026-07-01,,constructor\nx,1,closed lost,10,2026-08-01,2026-07-01,${big},hasOwnProperty\n`,
   };
   const rules = path.join(dir, "rules.json");
   fs.writeFileSync(rules, JSON.stringify({ owners: [{ owner: "__proto__", territories: ["constructor", "toString"] }, { owner: "constructor", territories: ["__proto__"] }, { owner: "hasOwnProperty", territories: ["valueOf"] }] }));
@@ -444,6 +481,11 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
     "forecast-check": [
       ["--today", "2026-12-15"],
       ["--today", "2026-12-15", "--name", "__proto__", "--probability", "toString", "--owner", "constructor", "--stages", "__proto__,constructor,toString,valueOf", "--commit", "__proto__,commit"],
+    ],
+    "territory-balance": [["--value", "toString"], ["--owner", "__proto__", "--value", "constructor", "--value", "toString", "--unassigned", "__proto__,toString"]],
+    "win-loss-summary": [
+      ["--today", "2026-12-15", "--by", "toString"],
+      ["--today", "2026-12-15", "--by", "__proto__", "--won", "__proto__,closed won", "--lost", "constructor,closed lost"],
     ],
   };
   NAMES.forEach((name) => {
@@ -472,6 +514,12 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
   const forecast = JSON.parse(runSkill("forecast-check", path.join(dir, "forecast-check.csv"), "--today", "2026-12-15", "--json").out);
   assert.deepEqual(forecast.byOwner.map((entry) => entry.owner).sort(), ["__proto__", "constructor", "hasOwnProperty"]);
   assert.deepEqual(forecast.otherValues, [{ value: "__proto__", deals: 1 }]);
+  const balance = JSON.parse(runSkill("territory-balance", path.join(dir, "territory-balance.csv"), "--value", "toString", "--json").out);
+  assert.deepEqual(balance.measures[0].rows.map((entry) => entry.owner).filter((owner) => owner.length < 100).sort(), ["__proto__", "constructor", "hasOwnProperty"]);
+  assert.equal(balance.measures[1].total, 16);
+  const winLoss = JSON.parse(runSkill("win-loss-summary", path.join(dir, "win-loss-summary.csv"), "--today", "2026-12-15", "--by", "toString", "--json").out);
+  assert.deepEqual(winLoss.by.groups.map((entry) => entry.value).sort(), ["__proto__", "constructor", "hasOwnProperty"]);
+  assert.deepEqual(winLoss.lossReasons.map((entry) => entry.reason.length < 100 ? entry.reason : "long").sort(), ["__proto__", "long"]);
 });
 
 test("a rules file is parsed strictly and can never cause a read or a write", (t) => {
@@ -549,7 +597,7 @@ test("the link checker treats links as text and has no way to open one", () => {
 
 test("the sample files use only reserved example domains and 555-01 phone numbers", () => {
   const samples = allFiles(path.join(root, "skills"), []).filter((file) => file.split(path.sep).includes("sample"));
-  assert.equal(samples.length, 10);
+  assert.equal(samples.length, 12);
   samples.forEach((file) => {
     const text = fs.readFileSync(file, "utf8");
     (text.match(/[a-z0-9.-]+\.[a-z]{2,}\b/gi) || [])
