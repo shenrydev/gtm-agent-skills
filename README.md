@@ -570,7 +570,7 @@ Deals: 42 (18 won, 20 lost, 2 not closed, 2 left out)
 Today: 2026-12-15
 Period: every close date up to 2026-12-15
 Columns used: Stage (outcome), Amount (amount), Close Date (close date), Created Date (created), Loss Reason (loss reason), Source (group)
-Won means: any value with the word "won" in it
+Won means: any value with the word "won" in it, unless "not" or "no" comes before it
 Lost means: any value with the word "lost" in it
 Left out: 2 won or lost deals (1 with a close date that could not be read, 1 closed after the period). Every number below is for the other 38.
 This describes deals that already closed. It does not predict the next one.
@@ -615,7 +615,7 @@ Small sample: 3 values have under 10 closed deals. Do not rank on those rates.
 This skill has no script of its own. It teaches the agent to run the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli), which `npx` downloads from GitHub the first time. The CLI itself makes no network calls. A small sample file is included:
 
 ```bash
-npx https://github.com/shenrydev/dedupe-cli/archive/9c007db9a93cc749eb91ba385ad3e661f0753bde.tar.gz audit skills/crm-dedupe/sample/accounts.csv
+npx https://github.com/shenrydev/dedupe-cli/archive/08ddbde3e30012e115d99cdaced6fce9402c1ac5.tar.gz audit skills/crm-dedupe/sample/accounts.csv
 ```
 
 ```
