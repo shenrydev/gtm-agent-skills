@@ -629,11 +629,11 @@ test("the documents carry no sales language, no markup and no outside links", ()
   });
   const links = read("README.md").match(/https?:\/\/[^\s)>\]]+/g) || [];
   // Outside the made-up sample links, the README points only at this repository,
-  // its sibling, the author's tools page and the Node.js site.
+  // its sibling, the other tools in the series, the author's tools pages and the Node.js site.
   links
     .filter((link) => !/^https:\/\/[a-z.]+\.example($|[\/"])/.test(link))
-    .forEach((link) => assert.match(link, /^https:\/\/(github\.com\/shenrydev\/(gtm-agent-skills|dedupe-cli)\b|seankhenry\.com\/tools$|nodejs\.org$)/, link));
-  assert.equal(links.filter((link) => link.includes("seankhenry.com")).length, 1);
+    .forEach((link) => assert.match(link, /^https:\/\/(github\.com\/shenrydev\/(gtm-agent-skills|dedupe-cli)\b|github\.com\/shenrydev\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|Dedupe-CLI|GTMMCPserver|RevOpspluginforClaudeCode)$|seankhenry\.com\/tools(\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin))?$|nodejs\.org$)/, link));
+  assert.equal(links.filter((link) => link.includes("seankhenry.com")).length, 7);
 });
 
 test("the test workflow is read only and pinned to a commit", () => {
