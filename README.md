@@ -615,7 +615,7 @@ Small sample: 3 values have under 10 closed deals. Do not rank on those rates.
 This skill has no script of its own. It teaches the agent to run the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli), which `npx` downloads from GitHub the first time. The CLI itself makes no network calls. A small sample file is included:
 
 ```bash
-npx https://github.com/shenrydev/dedupe-cli/archive/08ddbde3e30012e115d99cdaced6fce9402c1ac5.tar.gz audit skills/crm-dedupe/sample/accounts.csv
+npx https://github.com/shenrydev/dedupe-cli/archive/24168fe10dff54a0f2baedea284d2957f11b5640.tar.gz audit skills/crm-dedupe/sample/accounts.csv
 ```
 
 ```

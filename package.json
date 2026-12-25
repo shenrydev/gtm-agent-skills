@@ -1,6 +1,6 @@
 {
   "name": "gtm-agent-skills",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Ten agent skills for go-to-market operations work: pipeline hygiene, speed to lead, account scoring, UTM checks, lead routing, forecast checks, territory balance, win loss summaries, CRM dedupe and cold email review. No dependencies, no network code.",
   "private": false,
   "license": "MIT",
