@@ -17,6 +17,8 @@ const SKILLS = {
   "forecast-check": { script: "forecast.js", sample: "opportunities.csv", extra: ["--today", "2026-12-15", "--period-end", "2026-12-31"] },
   "territory-balance": { script: "balance.js", sample: "accounts.csv", extra: ["--value", "Employees"] },
   "win-loss-summary": { script: "win-loss.js", sample: "opportunities.csv", extra: ["--today", "2026-12-15", "--from", "2026-07-01"] },
+  "funnel-conversion": { script: "funnel.js", sample: "opportunities.csv", extra: ["--stages", "Qualification,Discovery,Proposal,Negotiation"] },
+  "sales-cycle-length": { script: "cycle.js", sample: "opportunities.csv", extra: ["--min-sample", "5"] },
 };
 const NAMES = Object.keys(SKILLS);
 const sources = NAMES.flatMap((name) => ["csv.js", "common.js", SKILLS[name].script].map((file) => `skills/${name}/scripts/${file}`));
@@ -53,7 +55,7 @@ function allFiles(dir, list) {
 test("there are no dependencies, no install scripts and no lock file", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "gtm-agent-skills");
-  assert.equal(pkg.version, "0.3.1");
+  assert.equal(pkg.version, "0.4.0");
   assert.equal(pkg.private, false);
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.dependencies, undefined);
@@ -67,13 +69,13 @@ test("there are no dependencies, no install scripts and no lock file", () => {
   ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "node_modules"].forEach((name) => assert.equal(fs.existsSync(path.join(root, name)), false, name));
 });
 
-test("the scripts are exactly the twenty-four files the security document lists", () => {
+test("the scripts are exactly the thirty files the security document lists", () => {
   const found = allFiles(path.join(root, "skills"), [])
     .filter((file) => /\.(c|m)?js$/.test(file))
     .map((file) => path.relative(root, file).split(path.sep).join("/"))
     .sort();
   assert.deepEqual(found, sources.slice().sort());
-  assert.equal(found.length, 24);
+  assert.equal(found.length, 30);
   const security = read("SECURITY.md");
   NAMES.forEach((name) => assert.ok(security.includes("`" + SKILLS[name].script + "`"), `SECURITY.md does not list ${SKILLS[name].script}`));
   assert.ok(security.includes("`common.js`") && security.includes("`csv.js`"));
@@ -287,6 +289,23 @@ const HOSTILE = {
     `Odd deal,Closed Lost,5,\u0007,2026-07-01,No${ESC} decision,In${ESC}bound`,
     `Open deal,Prop${ESC}osal,5,2026-08-03,2026-07-01,,Eve${ESC}nt`,
   ].join("\n"),
+  "funnel-conversion": [
+    `Deal Na${ESC}[31mme,Sta${ESC}ge,Lost${ESC}[31m At,Crea${ESC}]0;owned\u0007ted`,
+    `Bad${ESC}[2J deal,Disc${ESC}]0;owned\u0007overy,,2026-07-01`,
+    `Worse\u009b31m deal,Prop${ESC}osal\u202e,,2026-07-02`,
+    `Odd deal,Closed Lost,Disc${ESC}]0;owned\u0007overy,2026-07-03`,
+    `Lost deal,Closed Lost,No${ESC}[5mwhere\u2066,2026-07-03`,
+    `Held deal,On${ESC}[31m Hold\u2069,,2026-07-04`,
+    `Won deal,Closed Won,,${ESC}[31m`,
+  ].join("\n"),
+  "sales-cycle-length": [
+    `Deal Na${ESC}[31mme,Sta${ESC}ge,Crea${ESC}ted,Close${ESC}[31m Date,Seg${ESC}]0;owned\u0007ment`,
+    `Bad${ESC}[2J deal,Closed Lost,2026-07-01,2026-08-01,En${ESC}[5mterprise\u202e`,
+    `Worse\u009b31m deal,Closed Won,2026-07-01,2026-07-20,S${ESC}MB\u2066`,
+    `Back${ESC}]0;owned\u0007wards\u202e deal,Closed Won,2026-08-01,2026-07-01,S${ESC}MB\u2066`,
+    `Odd deal,Closed Lost,${ESC}[31m,\u0007,Mid\u2069`,
+    `Open deal,Prop${ESC}osal,2026-07-01,2026-08-03,Mid\u2069`,
+  ].join("\n"),
 };
 
 NAMES.forEach((name) => {
@@ -312,6 +331,8 @@ NAMES.forEach((name) => {
     // The hostile headers match no known name, so the columns are named by position.
     if (name === "territory-balance") extra = ["--owner", "2", "--value", "3", "--unassigned", `Que${ESC}[31mue`];
     if (name === "win-loss-summary") extra = ["--today", "2026-12-15", "--outcome", "2", "--amount", "3", "--close-date", "4", "--created", "5", "--loss-reason", "6", "--by", "7"];
+    if (name === "funnel-conversion") extra = ["--stages", `Disc${ESC}]0;owned\u0007overy,Prop${ESC}osal\u202e`, "--stage", "2", "--lost-at", "3", "--created", "4", "--from", "2026-01-01"];
+    if (name === "sales-cycle-length") extra = ["--outcome", "2", "--created", "3", "--close-date", "4", "--name", "1", "--by", "5"];
     const out = path.join(dir, "out.csv");
     const runs = [[input, ...extra], [input, ...extra, "--limit", "50", "--out", out], [input, ...extra, "--json"]];
     runs.forEach((argv, index) => {
@@ -365,6 +386,29 @@ NAMES.forEach((name) => {
         [input, "--outcome", "2", "--won", `a${ESC}`, "--lost", `A${ESC}`],
       );
     }
+    if (name === "funnel-conversion") {
+      mistakes.push(
+        [input, "--stages", "a,b", "--stage", `no${ESC}[31mpe`],
+        // With no --stages the message lists the stage values in the file.
+        [input, "--stage", "2"],
+        [input, "--stage", "2", "--stages", `A${ESC}[31m\u202e,a${ESC}[31m\u202e`],
+        [input, "--stage", "2", "--stages", `Open${ESC},Closed Won${ESC}`],
+        [input, "--stage", "2", "--stages", "a,b", "--created", "4", "--from", `2026${ESC}[31m`],
+        [input, "--stage", "2", "--stages", "a,b", "--min-sample", `9${ESC}`],
+        [input, "--stage", "2", "--stages", "a,b", "--won", `x${ESC}`, "--lost", `X${ESC}`],
+      );
+    }
+    if (name === "sales-cycle-length") {
+      mistakes.push(
+        [input, "--outcome", `no${ESC}[31mpe`],
+        [input, "--outcome", "2", "--created", "3", "--close-date", "4", "--by", `no${ESC}[31mpe`],
+        [input, "--outcome", "2", "--created", "3", "--close-date", "4", "--to", `2026${ESC}[31m`],
+        [input, "--outcome", "2", "--created", "3", "--close-date", "4", "--min-sample", `9${ESC}`],
+        [input, "--outcome", "2", "--created", "3", "--close-date", "4", "--won", `a${ESC}`, "--lost", `A${ESC}`],
+        // With no column named, the message lists the headers of the file.
+        [input],
+      );
+    }
     if (name === "icp-scoring") {
       const bad = path.join(dir, "bad.json");
       fs.writeFileSync(bad, JSON.stringify({ [`ke${ESC}[31my\u202e`]: 1, rules: [], tiers: [] }));
@@ -409,6 +453,9 @@ test("formula cells are made safe in every saved file, and plain numbers and pho
     // The saved file has one row per owner, so the owner cell is where a formula could land.
     "territory-balance": "Account Name,Owner,Employees\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},${quote(value)},10`).join("\n") + "\n",
     "win-loss-summary": "Deal Name,Stage,Amount,Close Date,Created Date,Loss Reason,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},Closed Lost,,2026-08-01,2026-07-01,${quote(value)},${quote(value)}`).join("\n") + "\n",
+    // A lost record is saved whatever its stage before lost says, so a formula there reaches the file.
+    "funnel-conversion": "Deal Name,Stage,Stage Before Lost,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},Closed Lost,${quote(value)},${quote(value)}`).join("\n") + "\n",
+    "sales-cycle-length": "Deal Name,Stage,Created Date,Close Date,Segment\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},Closed Lost,2026-07-01,2026-08-01,${quote(value)}`).join("\n") + "\n",
   };
   NAMES.forEach((name) => {
     const input = path.join(dir, name + ".csv");
@@ -464,6 +511,8 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
     "forecast-check": `__proto__,constructor,Stage,Forecast Category,Amount,Close Date,Last Activity,Next Step,Owner,toString\n${big},1,__proto__,Commit,10,2020-01-01,2020-01-01,,__proto__,10\nsmall,1,constructor,commit,10,2020-01-01,2020-01-01,,constructor,90\nx,1,toString,Best Case,10,2020-01-01,2020-01-01,${big},hasOwnProperty,90\ny,1,valueOf,__proto__,10,2020-01-01,2020-01-01,,valueOf,5\n`,
     "territory-balance": `__proto__,constructor,Owner,toString\n${big},1,${big},5\nsmall,1,__proto__,7\nx,2,constructor,3\ny,2,hasOwnProperty,1\n`,
     "win-loss-summary": `__proto__,constructor,Stage,Amount,Close Date,Created Date,Loss Reason,toString\n${big},1,Closed Lost,10,2026-08-01,2026-07-01,__proto__,__proto__\nsmall,1,Closed Won,10,2026-08-01,2026-07-01,,constructor\nx,1,closed lost,10,2026-08-01,2026-07-01,${big},hasOwnProperty\n`,
+    "funnel-conversion": `__proto__,constructor,Stage,Stage Before Lost,toString\n${big},1,__proto__,,2\nsmall,1,constructor,,2\nx,1,Closed Lost,${big},hasOwnProperty\ny,1,Closed Lost,__proto__,valueOf\nz,1,toString,,1\nw,1,Closed Won,,1\n`,
+    "sales-cycle-length": `__proto__,constructor,Stage,Created Date,Close Date,toString\n${big},1,Closed Lost,2026-07-01,2026-08-01,__proto__\nsmall,1,Closed Won,2026-07-01,2026-08-01,constructor\nx,1,closed lost,2026-08-01,2026-07-01,hasOwnProperty\ny,1,Closed Won,2026-07-01,2026-07-11,${big}\n`,
   };
   const rules = path.join(dir, "rules.json");
   fs.writeFileSync(rules, JSON.stringify({ owners: [{ owner: "__proto__", territories: ["constructor", "toString"] }, { owner: "constructor", territories: ["__proto__"] }, { owner: "hasOwnProperty", territories: ["valueOf"] }] }));
@@ -486,6 +535,14 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
     "win-loss-summary": [
       ["--today", "2026-12-15", "--by", "toString"],
       ["--today", "2026-12-15", "--by", "__proto__", "--won", "__proto__,closed won", "--lost", "constructor,closed lost"],
+    ],
+    "funnel-conversion": [
+      ["--stages", "__proto__,constructor"],
+      ["--stages", "constructor,__proto__,valueOf", "--stage", "Stage", "--lost-at", "toString", "--won", "hasOwnProperty,closed won", "--lost", "closed lost,toString"],
+    ],
+    "sales-cycle-length": [
+      ["--by", "toString"],
+      ["--by", "__proto__", "--name", "__proto__", "--won", "__proto__,closed won", "--lost", "constructor,closed lost"],
     ],
   };
   NAMES.forEach((name) => {
@@ -520,6 +577,13 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
   const winLoss = JSON.parse(runSkill("win-loss-summary", path.join(dir, "win-loss-summary.csv"), "--today", "2026-12-15", "--by", "toString", "--json").out);
   assert.deepEqual(winLoss.by.groups.map((entry) => entry.value).sort(), ["__proto__", "constructor", "hasOwnProperty"]);
   assert.deepEqual(winLoss.lossReasons.map((entry) => entry.reason.length < 100 ? entry.reason : "long").sort(), ["__proto__", "long"]);
+  const funnel = JSON.parse(runSkill("funnel-conversion", path.join(dir, "funnel-conversion.csv"), "--stages", "__proto__,constructor", "--json").out);
+  assert.deepEqual(funnel.stages.map((entry) => [entry.stage, entry.reached]), [["__proto__", 5], ["constructor", 2], ["Won", 1]]);
+  assert.deepEqual(funnel.notPlacedValues, [{ value: "toString", records: 1 }]);
+  assert.deepEqual(funnel.lostRecords, { hasLostAtColumn: true, placedByColumn: 1, noStage: 0, stageNotKnown: 1 });
+  const cycle = JSON.parse(runSkill("sales-cycle-length", path.join(dir, "sales-cycle-length.csv"), "--by", "toString", "--json").out);
+  assert.deepEqual(cycle.by.groups.map((entry) => (entry.value.length < 100 ? entry.value : "long")).sort(), ["__proto__", "constructor", "long"]);
+  assert.deepEqual(cycle.closedBeforeCreated.list.map((entry) => entry.row), [4]);
 });
 
 test("a rules file is parsed strictly and can never cause a read or a write", (t) => {
@@ -597,7 +661,7 @@ test("the link checker treats links as text and has no way to open one", () => {
 
 test("the sample files use only reserved example domains and 555-01 phone numbers", () => {
   const samples = allFiles(path.join(root, "skills"), []).filter((file) => file.split(path.sep).includes("sample"));
-  assert.equal(samples.length, 12);
+  assert.equal(samples.length, 14);
   samples.forEach((file) => {
     const text = fs.readFileSync(file, "utf8");
     (text.match(/[a-z0-9.-]+\.[a-z]{2,}\b/gi) || [])
@@ -632,8 +696,8 @@ test("the documents carry no sales language, no markup and no outside links", ()
   // its sibling, the other tools in the series, the author's tools pages and the Node.js site.
   links
     .filter((link) => !/^https:\/\/[a-z.]+\.example($|[\/"])/.test(link))
-    .forEach((link) => assert.match(link, /^https:\/\/(github\.com\/shenrydev\/(gtm-agent-skills|dedupe-cli)\b|github\.com\/shenrydev\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|Dedupe-CLI|GTMMCPserver|RevOpspluginforClaudeCode)$|seankhenry\.com\/tools(\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin))?$|nodejs\.org$)/, link));
-  assert.equal(links.filter((link) => link.includes("seankhenry.com")).length, 7);
+    .forEach((link) => assert.match(link, /^https:\/\/(github\.com\/shenrydev\/(gtm-agent-skills|dedupe-cli)\b|github\.com\/shenrydev\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|Dedupe-CLI|GTMMCPserver|RevOpspluginforClaudeCode|awesome-gtm-engineering)$|seankhenry\.com\/tools(\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering))?$|nodejs\.org$)/, link));
+  assert.equal(links.filter((link) => link.includes("seankhenry.com")).length, 8);
 });
 
 test("the test workflow is read only and pinned to a commit", () => {

@@ -4,8 +4,8 @@ These skills work on CRM exports, lead lists and campaign links. That is custome
 
 There are two kinds of thing in this repository, and they carry different risks:
 
-- **Scripts.** Eight small Node programs. What they can do is fixed by their code, and tests check it.
-- **Instructions.** Ten `SKILL.md` files. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
+- **Scripts.** Ten small Node programs. What they can do is fixed by their code, and tests check it.
+- **Instructions.** Twelve `SKILL.md` files. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
 
 ## What the scripts do with your file
 
@@ -20,7 +20,7 @@ There are two kinds of thing in this repository, and they carry different risks:
 
 ## How to check this yourself
 
-1. Read the source. Each skill with a script has three files in its `scripts` folder: the script itself (`pipeline.js`, `response-times.js`, `score.js`, `utm.js`, `routing.js`, `forecast.js`, `balance.js` or `win-loss.js`) and two shared helpers, `common.js` and `csv.js`. The helpers are the same in every skill. A test fails if the copies differ.
+1. Read the source. Each skill with a script has three files in its `scripts` folder: the script itself (`pipeline.js`, `response-times.js`, `score.js`, `utm.js`, `routing.js`, `forecast.js`, `balance.js`, `win-loss.js`, `funnel.js` or `cycle.js`) and two shared helpers, `common.js` and `csv.js`. The helpers are the same in every skill. A test fails if the copies differ.
 2. Search them for `require(`. `common.js` loads Node's file system and path modules and `csv.js`. Each script loads `common.js`. `csv.js` loads nothing. That is all.
 3. Search them for `fs.`. Only `common.js` touches the file system, and it has one function that writes, `saveFile`.
 4. Open `package.json`. It lists no dependencies and no install scripts.

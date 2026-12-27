@@ -6,7 +6,7 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const skillsDir = path.join(root, "skills");
-const SKILLS = ["cold-email-review", "crm-dedupe", "forecast-check", "icp-scoring", "lead-routing-audit", "pipeline-hygiene", "speed-to-lead-audit", "territory-balance", "utm-audit", "win-loss-summary"];
+const SKILLS = ["cold-email-review", "crm-dedupe", "forecast-check", "funnel-conversion", "icp-scoring", "lead-routing-audit", "pipeline-hygiene", "sales-cycle-length", "speed-to-lead-audit", "territory-balance", "utm-audit", "win-loss-summary"];
 const SCRIPTS = {
   "pipeline-hygiene": "pipeline.js",
   "speed-to-lead-audit": "response-times.js",
@@ -16,6 +16,8 @@ const SCRIPTS = {
   "forecast-check": "forecast.js",
   "territory-balance": "balance.js",
   "win-loss-summary": "win-loss.js",
+  "funnel-conversion": "funnel.js",
+  "sales-cycle-length": "cycle.js",
 };
 // The scripts whose answer depends on what day it is. Each takes --today.
 const DATED = ["forecast-check", "lead-routing-audit", "pipeline-hygiene", "win-loss-summary"];
@@ -50,7 +52,7 @@ function parts(name) {
   return { lines: found[1].split("\n"), body: found[2] };
 }
 
-test("there are exactly ten skills, each in its own folder", () => {
+test("there are exactly twelve skills, each in its own folder", () => {
   const folders = fs
     .readdirSync(skillsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -138,7 +140,7 @@ test("each script only loads files from its own folder, so a skill works when co
 test("the copies of csv.js and common.js are byte-identical in every skill", () => {
   ["csv.js", "common.js"].forEach((file) => {
     const copies = Object.keys(SCRIPTS).map((name) => fs.readFileSync(path.join(skillsDir, name, "scripts", file)));
-    assert.equal(copies.length, 8);
+    assert.equal(copies.length, 10);
     copies.forEach((copy, index) => assert.ok(copy.equals(copies[0]), `${Object.keys(SCRIPTS)[index]}/scripts/${file} differs from the first copy`));
   });
 });
@@ -205,7 +207,7 @@ test("every sample output in the README is what the script really prints", () =>
   const readme = read("README.md");
   const runs = Object.fromEntries(Object.keys(SCRIPTS).map((name) => [SCRIPTS[name], name]));
   const pairs = Array.from(readme.matchAll(/```bash\n(node skills\/[^\n]+)\n```\n\n```\n([\s\S]*?)\n```/g));
-  assert.equal(pairs.length, 9);
+  assert.equal(pairs.length, 11);
   const seen = new Set();
   const before = process.cwd();
   process.chdir(root);

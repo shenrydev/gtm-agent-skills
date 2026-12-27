@@ -2,13 +2,13 @@
 
 [![Tests](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml/badge.svg)](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml)
 
-Ten skills that teach a coding agent common go-to-market operations jobs.
+Twelve skills that teach a coding agent common go-to-market operations jobs.
 
 A skill is a folder with a `SKILL.md` file that tells an agent when to do a job and exactly how to do it. Some skills also carry a small script, so the agent runs tested code and reports real numbers, and does not make the arithmetic up.
 
-These work with Claude Code and with other agents that read the `SKILL.md` format. Eight of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
+These work with Claude Code and with other agents that read the `SKILL.md` format. Ten of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
 
-## The ten skills
+## The twelve skills
 
 | Skill | What it does | Runs |
 |---|---|---|
@@ -20,6 +20,8 @@ These work with Claude Code and with other agents that read the `SKILL.md` forma
 | [forecast-check](skills/forecast-check) | Flags commit and best case deals whose record does not support the category. Checks record keeping only. Predicts nothing. | `forecast.js` |
 | [territory-balance](skills/territory-balance) | Shows how evenly accounts, and the value on them, are spread across owners or territories, with two plain measures of imbalance. | `balance.js` |
 | [win-loss-summary](skills/win-loss-summary) | Summarizes closed deals: win rate by deals and by amount, days to close, loss reasons, and win rate by one column, with small-sample warnings. | `win-loss.js` |
+| [funnel-conversion](skills/funnel-conversion) | Counts how many records reached each stage of your funnel and the share that moved on to the next, with a warning on stages with too few records. | `funnel.js` |
+| [sales-cycle-length](skills/sales-cycle-length) | Measures days to close for won and lost deals: the median and the 90th percentile, overall and by one column. Flags rows that closed before they were created. | `cycle.js` |
 | [crm-dedupe](skills/crm-dedupe) | Finds and merges duplicate records with the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli). | the CLI, through `npx` |
 | [cold-email-review](skills/cold-email-review) | Reviews an outbound email against a checklist and returns a rewrite. | nothing, text only |
 
@@ -610,6 +612,90 @@ Small sample: 3 values have under 10 closed deals. Do not rank on those rates.
 - `--out counted-deals.csv` saves every counted deal with "Outcome" and "Cycle days" columns.
 - This describes deals that already closed. It does not predict the next one.
 
+### funnel-conversion
+
+```bash
+node skills/funnel-conversion/scripts/funnel.js skills/funnel-conversion/sample/opportunities.csv --stages Qualification,Discovery,Proposal,Negotiation
+```
+
+```
+File: skills/funnel-conversion/sample/opportunities.csv
+Records: 40 (20 open, 5 won, 14 lost, 1 left out)
+Stage order: Qualification, Discovery, Proposal, Negotiation, then Won
+Columns used: Stage (stage), Stage Before Lost (lost at)
+Won means: any value with the word "won" in it, unless "not" or "no" comes before it
+Lost means: any value with the word "lost" in it
+Period: not applied. Records of every created date are counted.
+Left out: 1 record (1 with a stage that is not in --stages). Every number below is for the other 39.
+Not placed: On Hold (1). Add a stage to --stages to count it.
+A record is counted in its stage and in every stage before it. Open records can still move on, so a rate is the share so far.
+
+Stage          Reached  Open here  Lost here  Moved on  To next stage
+Qualification       39          7          7        25          64.1%
+Discovery           25          6          3        16          64.0%
+Proposal            16          5          2         9          56.3%
+Negotiation          9          2          2         5          55.6%  small sample
+Won                  5
+Small sample: 1 stage has under 10 records. One record moves that rate a lot. Do not rely on it.
+
+Qualification to won: 12.8% (5 won of 39 that reached Qualification)
+
+Lost records: 12 placed by the Stage Before Lost column.
+Counted in the first stage only: 2 lost records (2 with that cell empty). That pulls the first rate down a little and the later rates up.
+```
+
+- `--stages` is needed. It lists your open stages in order, earliest first. Won is added as the last step. Run the script without it to see the stage values in the file.
+- A record is counted in its own stage and in every stage before it. "To next stage" is the records that reached the next stage divided by the records that reached this one.
+- Open records can still move on, so a rate is the share so far, not a final one. `--from` and `--to` count only records created between two days, so you can look at an older group that has mostly settled.
+- `--lost-at` names the column that says which stage a lost record was in. A lost record with no known stage is counted in the first stage only, and the report says how many.
+- `--min-sample` sets how many records a stage needs before its rate is shown without a warning. The default of 10 is a setting, not a standard.
+- `--out placed-records.csv` saves every placed record with "Status" and "Furthest stage" columns.
+
+### sales-cycle-length
+
+```bash
+node skills/sales-cycle-length/scripts/cycle.js skills/sales-cycle-length/sample/opportunities.csv --by Segment
+```
+
+```
+File: skills/sales-cycle-length/sample/opportunities.csv
+Deals: 43 (37 counted, 2 flagged, 1 left out, 3 not closed)
+Columns used: Stage (outcome), Created Date (created), Close Date (close date), Opportunity Name (name), Segment (group)
+Won means: any value with the word "won" in it, unless "not" or "no" comes before it
+Lost means: any value with the word "lost" in it
+Period: not applied. Deals of every close date are counted.
+Left out: 1 won or lost deal (1 with no created date).
+Days are whole days from the created date to the close date. This describes deals that already closed.
+
+Days to close
+Outcome       Deals  Median  90th percentile  Shortest  Longest
+Won              20      38               78        12      131
+Lost             17      63              143        20      176
+Won and lost     37      48              120        12      176
+
+Days to close by Segment
+Segment     Outcome  Deals  Median  90th percentile  Shortest  Longest
+SMB         Won         11      25               41        12       58
+            Lost         6      36               52        20       52  small sample
+Mid-Market  Won          6      48               71        35       71  small sample
+            Lost         7      70              110        48      110  small sample
+Enterprise  Won          3      96              131        78      131  small sample
+            Lost         4   131.5              176        88      176  small sample
+Small sample: 5 lines have under 10 deals. A few deals move those numbers a lot. Do not compare on them.
+
+Close date before created date: 2 rows. Left out of the days. Check those dates in the CRM.
+  row 4   Lost  created 2026-05-02  closed 2026-04-11  Juniper Hollow Veterinary Group pilot
+  row 13  Won   created 2026-08-27  closed 2026-08-18  Stonebridge Logistics new logo
+```
+
+- Days are whole days from the created date to the close date. Open deals are not counted.
+- The median is the middle deal. The 90th percentile is the nearest rank: the smallest number of days that at least 90% of the deals are at or below.
+- `--by` shows the days for each value of one column, such as Segment or Owner, won and lost apart.
+- A row with a close date before its created date is listed and left out of every number.
+- `--from` and `--to` count only deals closed between two days. `--won` and `--lost` name the values that mean each outcome.
+- `--min-sample` sets how many deals a line needs before it is shown without a warning. The default of 10 is a setting, not a standard.
+- `--out counted-deals.csv` saves every counted and flagged deal with "Outcome", "Days to close" and "Problem" columns.
+
 ### crm-dedupe
 
 This skill has no script of its own. It teaches the agent to run the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli), which `npx` downloads from GitHub the first time. The CLI itself makes no network calls. A small sample file is included:
@@ -653,7 +739,7 @@ The agent answers under four headings: what works, what to change, a rewritten v
 
 ## Use the scripts without an agent
 
-The eight scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
+The ten scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
 
 ```bash
 node skills/pipeline-hygiene/scripts/pipeline.js --help
@@ -709,7 +795,7 @@ node skills/territory-balance/scripts/balance.js skills/territory-balance/sample
 ```
 
 - Every object has `file`, and `saved`, which is the `--out` path or `null`.
-- In `balance.js` and `win-loss.js` a rate or share is a number of percent with one decimal place, such as `39.1`. The other scripts give the counts behind each percentage.
+- In `balance.js`, `win-loss.js` and `funnel.js` a rate or share is a number of percent with one decimal place, such as `39.1`. The other scripts give the counts behind each percentage.
 - A time is a number of minutes or days, not written out as "2 h 5 min".
 - Text from your file is escaped, so the output is safe to print to a terminal.
 
@@ -742,6 +828,8 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 - `routing.js` shows where leads went, not why. It cannot tell a planned weighting from a broken rule, and an owner with no leads at all is not in the file to be counted.
 - `balance.js` shows where accounts sit, not why. It cannot tell a planned weighting from a lopsided book, and an owner with no accounts at all is not in the file to be counted.
 - `win-loss.js` counts what the records say. A loss reason is whatever was typed in, a small group gives a rate that one deal can swing, and a past win rate is not a forecast.
+- `funnel.js` counts where records stand in the export. It assumes a record passed through every stage before its own, so a skipped stage or a record moved back is not seen. Open records can still move on, and a lost record with no known stage is counted in the first stage only.
+- `cycle.js` counts days between the created date and the close date as the records hold them. A created date reset by an import, or a deal opened late in the CRM, makes a cycle look shorter than it was. A past cycle length is not a forecast.
 - `forecast.js` checks whether a record supports its forecast category. It is not a forecast. A tidy record can still be a deal that does not close.
 - `utm.js` does not check that a link loads, where it leads, or what your reporting tool does with a value. It flags placeholder values in curly braces as unusual characters.
 - The cold-email-review skill is a checklist applied by a language model. It can miss things. It cannot verify a claim, check deliverability, or tell you an email is lawful.
@@ -757,7 +845,7 @@ There is no build step and nothing to install. The shared helpers `csv.js` and `
 
 ## More free GTM tools
 
-This is one of seven open source tools in the same series. Each one is free, has no signup, and keeps your data on your machine.
+This is one of eight open source tools in the same series. Each one is free, has no signup, and keeps your data on your machine.
 
 | Tool | What it does | Code |
 |---|---|---|
@@ -765,8 +853,9 @@ This is one of seven open source tools in the same series. Each one is free, has
 | [CRM Dedupe Auditor](https://seankhenry.com/tools/crm-dedupe-auditor) | Finds likely duplicate records in a CRM export and says why each pair matched. Runs in the browser. | [Source](https://github.com/shenrydev/crm-dedupe-auditor) |
 | [Rev Share and Payout Calculator](https://seankhenry.com/tools/rev-share-payout-calculator) | Partner payouts, tiers, holds and statements from one file. Runs in the browser. | [Source](https://github.com/shenrydev/rev-share-payout-calculator) |
 | [Dedupe CLI](https://seankhenry.com/tools/dedupe-cli) | The duplicate finder as a terminal command, with merge plans and cleaned files. | [Source](https://github.com/shenrydev/Dedupe-CLI) |
-| [GTM MCP Server](https://seankhenry.com/tools/gtm-mcp-server) | A read-only local MCP server with ten tools for CRM exports. | [Source](https://github.com/shenrydev/GTMMCPserver) |
+| [GTM MCP Server](https://seankhenry.com/tools/gtm-mcp-server) | A read-only local MCP server with thirteen tools for CRM exports. | [Source](https://github.com/shenrydev/GTMMCPserver) |
 | [RevOps Plugin for Claude Code](https://seankhenry.com/tools/revops-plugin) | The skills, an analyst agent and the server in one install. | [Source](https://github.com/shenrydev/RevOpspluginforClaudeCode) |
+| [Awesome GTM Engineering](https://seankhenry.com/tools/awesome-gtm-engineering) | A curated list of open source GTM tools, with the license on every entry. | [Source](https://github.com/shenrydev/awesome-gtm-engineering) |
 
 Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
