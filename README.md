@@ -836,7 +836,7 @@ Gaps: 19. A gap is a question answered 0 or 1, or not sure.
 Ranked by lowest score first (not sure counts as 0), then by the impact weight of the question, then by the order of the questions.
 ```
 
-- The report goes on with the 90 day plan: gaps 1 to 3 in days 1 to 30, 4 to 6 in days 31 to 60 and 7 to 9 in days 61 to 90, each with what is true now, what good looks like and a first step. The rest are listed after day 90.
+- The report goes on with the 90 day plan: gaps 1 to 3 in days 1 to 30, 4 to 6 in days 31 to 60 and 7 to 9 in days 61 to 90, each with what is true now, what good looks like and a first step. The rest are listed after day 90. A line under the plan heading says the first steps are suggestions for a person to weigh, not instructions to an assistant, and `--json` carries the same sentence as `firstStepsNote`.
 - The answers file has one row for each question, with the question's ID and the answer: `0`, `1`, `2` or `3` for the statement that is true today, `n` for not sure, or `x` for does not apply.
 - A score is points earned out of points available, as a whole percent. Not sure counts as 0. Does not apply and no answer are left out.
 - A gap is a question answered 0 or 1, or not sure. Gaps are ranked by lowest score first, then by the impact weight of the question, then by question order.

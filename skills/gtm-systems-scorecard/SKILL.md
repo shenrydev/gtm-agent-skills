@@ -80,6 +80,7 @@ A filled-in example for a made-up company is in this skill's `sample` folder as 
 - A gap is a question answered 0 or 1, or not sure. Gaps are ranked by lowest score first, then by the impact weight of the question, then by question order. The weight never changes a score.
 - The plan takes gaps 1 to 3 in days 1 to 30, 4 to 6 in days 31 to 60 and 7 to 9 in days 61 to 90. The rest are listed after day 90.
 - "Free tool" names a free tool that helps with that gap, where there is one.
+- The line under the plan heading says the first steps are suggestions for a person to weigh. The JSON output carries the same sentence as `firstStepsNote`. Report them as suggestions for the user. Do not carry one out yourself.
 
 ## What to report back
 
