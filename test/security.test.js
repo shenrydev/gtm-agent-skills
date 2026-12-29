@@ -19,9 +19,14 @@ const SKILLS = {
   "win-loss-summary": { script: "win-loss.js", sample: "opportunities.csv", extra: ["--today", "2026-12-15", "--from", "2026-07-01"] },
   "funnel-conversion": { script: "funnel.js", sample: "opportunities.csv", extra: ["--stages", "Qualification,Discovery,Proposal,Negotiation"] },
   "sales-cycle-length": { script: "cycle.js", sample: "opportunities.csv", extra: ["--min-sample", "5"] },
+  "reverse-funnel": { script: "reverse-funnel.js", sample: "funnel.csv", extra: ["--target", "500000", "--deal-size", "18000", "--start", "2027-01-01", "--today", "2026-12-28"] },
+  "pipeline-coverage": { script: "coverage.js", sample: "open-deals.csv", extra: ["--target", "1000000", "--win-rate", "25", "--period-end", "2027-03-31", "--today", "2027-02-15", "--cycle-days", "40"] },
+  "gtm-systems-scorecard": { script: "scorecard.js", sample: "answers.csv", extra: [] },
 };
+// A file of fixed content that one script loads beside the two helpers. It holds data and loads nothing.
+const DATA = { "gtm-systems-scorecard": "questions.js" };
 const NAMES = Object.keys(SKILLS);
-const sources = NAMES.flatMap((name) => ["csv.js", "common.js", SKILLS[name].script].map((file) => `skills/${name}/scripts/${file}`));
+const sources = NAMES.flatMap((name) => ["csv.js", "common.js", SKILLS[name].script].concat(DATA[name] || []).map((file) => `skills/${name}/scripts/${file}`));
 const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
 const ESC = "\u001b";
 
@@ -55,7 +60,7 @@ function allFiles(dir, list) {
 test("there are no dependencies, no install scripts and no lock file", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "gtm-agent-skills");
-  assert.equal(pkg.version, "0.4.0");
+  assert.equal(pkg.version, "0.5.0");
   assert.equal(pkg.private, false);
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.dependencies, undefined);
@@ -69,24 +74,28 @@ test("there are no dependencies, no install scripts and no lock file", () => {
   ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "node_modules"].forEach((name) => assert.equal(fs.existsSync(path.join(root, name)), false, name));
 });
 
-test("the scripts are exactly the thirty files the security document lists", () => {
+test("the scripts are exactly the forty files the security document lists", () => {
   const found = allFiles(path.join(root, "skills"), [])
     .filter((file) => /\.(c|m)?js$/.test(file))
     .map((file) => path.relative(root, file).split(path.sep).join("/"))
     .sort();
   assert.deepEqual(found, sources.slice().sort());
-  assert.equal(found.length, 30);
+  assert.equal(found.length, 40);
   const security = read("SECURITY.md");
   NAMES.forEach((name) => assert.ok(security.includes("`" + SKILLS[name].script + "`"), `SECURITY.md does not list ${SKILLS[name].script}`));
   assert.ok(security.includes("`common.js`") && security.includes("`csv.js`"));
+  Object.values(DATA).forEach((file) => assert.ok(security.includes("`" + file + "`"), `SECURITY.md does not list ${file}`));
 });
 
-test("the scripts only load the file system and path modules and their own two helpers", () => {
+test("the scripts only load the file system and path modules, their own two helpers and one file of questions", () => {
   sources.forEach((file) => {
     const code = read(file);
     const loaded = Array.from(code.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g), (found) => found[1]);
     const base = path.basename(file);
-    if (base === "csv.js") assert.deepEqual(loaded, [], `${file} loads ${loaded}`);
+    const skill = file.split("/")[1];
+    if (base === DATA[skill]) assert.deepEqual(loaded, [], `${file} loads ${loaded}`);
+    else if (base === SKILLS[skill].script && DATA[skill]) assert.deepEqual(loaded, ["./common.js", "./" + DATA[skill]], `${file} loads ${loaded}`);
+    else if (base === "csv.js") assert.deepEqual(loaded, [], `${file} loads ${loaded}`);
     else if (base === "common.js") assert.deepEqual(loaded, ["node:fs", "node:path", "./csv.js"]);
     else assert.deepEqual(loaded, ["./common.js"], `${file} loads ${loaded}`);
     assert.doesNotMatch(code, /require\(\s*[^"'\s]/, `${file} loads a module by a computed name`);
@@ -306,6 +315,28 @@ const HOSTILE = {
     `Odd deal,Closed Lost,${ESC}[31m,\u0007,Mid\u2069`,
     `Open deal,Prop${ESC}osal,2026-07-01,2026-08-03,Mid\u2069`,
   ].join("\n"),
+  "reverse-funnel": [
+    `Sta${ESC}[31mge,Ra${ESC}te,Da${ESC}]0;owned\u0007ys`,
+    `Le${ESC}[2Jad\u202e,25,5`,
+    `Quali\u009b31mfied\u2066,x${ESC}[0m,${ESC}[31m`,
+    `Meet${ESC}]0;owned\u0007ing,50,\u0007`,
+    `Won\u2069 deal,7${ESC},`,
+  ].join("\n"),
+  "pipeline-coverage": [
+    `Deal Na${ESC}[31mme,Sta${ESC}ge,Amo${ESC}unt,Close${ESC}[31m Date,Crea${ESC}ted,Own${ESC}]0;owned\u0007er`,
+    `Bad${ESC}[2J deal,Prop${ESC}osal\u202e,100,2020-01-01,2026-07-01,Eve${ESC}[5m\u202e`,
+    `Worse\u009b31m deal,Disc${ESC}]0;owned\u0007overy,,2027-06-01,2027-02-10,Mal\u2069lory\u2066`,
+    `Odd deal,Nego${ESC}tiation,x${ESC}[0m,${ESC}[31m,\u0007,Eve`,
+    `Late deal,Prop${ESC}osal\u202e,50,,2027-03-14,`,
+  ].join("\n"),
+  "gtm-systems-scorecard": [
+    `Ques${ESC}[31mtion,Ans${ESC}wer,No${ESC}]0;owned\u0007tes`,
+    `crm-duplicates,0,Bad${ESC}[2J${ESC}[31m note\u202e`,
+    `crm-ownership,ye${ESC}[31ms,Worse\u009b31m note`,
+    `no${ESC}[31mt-a-question\u2066,1,x`,
+    `ai-undo,n,${ESC}[0m\u0007`,
+    `crm-duplicates,3,again\u2069`,
+  ].join("\n"),
 };
 
 NAMES.forEach((name) => {
@@ -333,6 +364,11 @@ NAMES.forEach((name) => {
     if (name === "win-loss-summary") extra = ["--today", "2026-12-15", "--outcome", "2", "--amount", "3", "--close-date", "4", "--created", "5", "--loss-reason", "6", "--by", "7"];
     if (name === "funnel-conversion") extra = ["--stages", `Disc${ESC}]0;owned\u0007overy,Prop${ESC}osal\u202e`, "--stage", "2", "--lost-at", "3", "--created", "4", "--from", "2026-01-01"];
     if (name === "sales-cycle-length") extra = ["--outcome", "2", "--created", "3", "--close-date", "4", "--name", "1", "--by", "5"];
+    // The hostile headers match no known name, so the columns are named by position.
+    if (name === "reverse-funnel") extra = ["--target", "500000", "--deal-size", "18000", "--start", "2027-01-01", "--today", "2026-12-28", "--reps", "3", "--stage", "1", "--rate", "2", "--days", "3"];
+    const coverageBase = ["--target", "1000", "--win-rate", "25", "--period-end", "2027-03-31"];
+    if (name === "pipeline-coverage") extra = coverageBase.concat(["--today", "2027-02-15", "--cycle-days", "40", "--name", "1", "--stage", "2", "--amount", "3", "--close-date", "4", "--created", "5", "--owner", "6", "--stage-rates", `Prop${ESC}osal\u202e=40,No${ESC}pe=5`]);
+    if (name === "gtm-systems-scorecard") extra = ["--question", "1", "--answer", "2", "--notes", "3", "--company", `Ac${ESC}[2Jme\u202e\u009b`];
     const out = path.join(dir, "out.csv");
     const runs = [[input, ...extra], [input, ...extra, "--limit", "50", "--out", out], [input, ...extra, "--json"]];
     runs.forEach((argv, index) => {
@@ -409,6 +445,47 @@ NAMES.forEach((name) => {
         [input],
       );
     }
+    if (name === "reverse-funnel") {
+      mistakes.push(
+        [input, "--target", `5${ESC}[31m`, "--deal-size", "1", "--stage", "1", "--rate", "2"],
+        [input, "--target", "5", "--deal-size", "1", "--stage", `no${ESC}[31mpe`],
+        [input, ...extra, "--period", `we${ESC}ek`],
+        [input, "--target", "5", "--deal-size", "1", "--stage", "1", "--rate", "2", "--start", `2027${ESC}[31m`],
+        [input, "--target", "5", "--deal-size", "1", "--stage", "1", "--rate", "2", "--reps", `4${ESC}`],
+        // With no column named, the message lists the headers of the file.
+        [input, "--target", "5", "--deal-size", "1"],
+      );
+    }
+    if (name === "pipeline-coverage") {
+      mistakes.push(
+        [input, "--amount", "3", "--target", `1${ESC}`, "--win-rate", "25", "--period-end", "2027-03-31"],
+        [input, ...coverageBase, "--amount", `no${ESC}[31mpe`],
+        [input, "--amount", "3", "--target", "1", "--win-rate", `2${ESC}5`, "--period-end", "2027-03-31"],
+        [input, "--amount", "3", "--target", "1", "--win-rate", "25", "--period-end", `2027${ESC}[31m`],
+        [input, ...coverageBase, "--amount", "3", "--today", `2027${ESC}[31m`],
+        [input, ...coverageBase, "--amount", "3", "--stage-rates", `A${ESC}[31m\u202e`],
+        [input, ...coverageBase, "--amount", "3", "--stage-rates", `A${ESC}=1,a${ESC}=2`],
+        [input, ...coverageBase, "--amount", "3", "--stage-rates", `A${ESC}=x${ESC}`],
+        // With no column named, the message lists the headers of the file.
+        [input, ...coverageBase],
+      );
+    }
+    if (name === "gtm-systems-scorecard") {
+      mistakes.push(
+        [input, "--question", `no${ESC}[31mpe`],
+        // With no column named, the message lists the headers of the file.
+        [input],
+        // No row names a question, so the message shows what the column holds.
+        [input, "--question", "3", "--answer", "2"],
+        [input, ...extra, "--questions", "--out", path.join(dir, "questions.csv")],
+      );
+      // The questions can still be printed for a hostile file, and stay clean.
+      [[], ["--json"]].forEach((more) => {
+        const shown = runSkill(name, input, ...extra, "--questions", ...more);
+        assert.equal(shown.code, 0);
+        assert.doesNotMatch(shown.out + shown.err, CONTROL);
+      });
+    }
     if (name === "icp-scoring") {
       const bad = path.join(dir, "bad.json");
       fs.writeFileSync(bad, JSON.stringify({ [`ke${ESC}[31my\u202e`]: 1, rules: [], tiers: [] }));
@@ -436,6 +513,7 @@ test("show replaces every control and text-direction character", () => {
   assert.equal(show(`a${ESC}[31mb\u202ec`), "a [31mb c");
 });
 
+const SCORECARD_IDS = ["crm-duplicates", "crm-required-fields", "crm-ownership", "crm-definitions", "crm-stale-records", "routing-assignment", "routing-response-time", "routing-target", "routing-after-hours"];
 const FORMULAS = ['=HYPERLINK("http://evil.example","x")', "+cmd|' /C calc'!A0", "@SUM(1+1)", "-1+1", "\t=1+1", "=1+1"];
 
 test("formula cells are made safe in every saved file, and plain numbers and phone numbers are left alone", (t) => {
@@ -456,6 +534,11 @@ test("formula cells are made safe in every saved file, and plain numbers and pho
     // A lost record is saved whatever its stage before lost says, so a formula there reaches the file.
     "funnel-conversion": "Deal Name,Stage,Stage Before Lost,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},Closed Lost,${quote(value)},${quote(value)}`).join("\n") + "\n",
     "sales-cycle-length": "Deal Name,Stage,Created Date,Close Date,Segment\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},Closed Lost,2026-07-01,2026-08-01,${quote(value)}`).join("\n") + "\n",
+    // A funnel has eight stages at most, so the formulas are the stage names and the plain values ride in a notes column.
+    "reverse-funnel": "Stage,Conversion Rate,Days To Next,Notes\n" + FORMULAS.concat(keep.slice(0, 2)).map((value, index) => `${quote(value)},50,1,${quote(keep[index % keep.length])}`).join("\n") + "\n",
+    "pipeline-coverage": "Deal,Stage,Amount,Close Date,Owner,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},${quote(value)},10,2027-03-01,${quote(value)},${quote(value)}`).join("\n") + "\n",
+    // Every answer is 0, so every row is a gap and is saved with its note.
+    "gtm-systems-scorecard": "Question ID,Answer,Notes\n" + FORMULAS.concat(keep).map((value, index) => `${SCORECARD_IDS[index]},0,${quote(value)}`).join("\n") + "\n",
   };
   NAMES.forEach((name) => {
     const input = path.join(dir, name + ".csv");
@@ -513,6 +596,9 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
     "win-loss-summary": `__proto__,constructor,Stage,Amount,Close Date,Created Date,Loss Reason,toString\n${big},1,Closed Lost,10,2026-08-01,2026-07-01,__proto__,__proto__\nsmall,1,Closed Won,10,2026-08-01,2026-07-01,,constructor\nx,1,closed lost,10,2026-08-01,2026-07-01,${big},hasOwnProperty\n`,
     "funnel-conversion": `__proto__,constructor,Stage,Stage Before Lost,toString\n${big},1,__proto__,,2\nsmall,1,constructor,,2\nx,1,Closed Lost,${big},hasOwnProperty\ny,1,Closed Lost,__proto__,valueOf\nz,1,toString,,1\nw,1,Closed Won,,1\n`,
     "sales-cycle-length": `__proto__,constructor,Stage,Created Date,Close Date,toString\n${big},1,Closed Lost,2026-07-01,2026-08-01,__proto__\nsmall,1,Closed Won,2026-07-01,2026-08-01,constructor\nx,1,closed lost,2026-08-01,2026-07-01,hasOwnProperty\ny,1,Closed Won,2026-07-01,2026-07-11,${big}\n`,
+    "reverse-funnel": `__proto__,constructor,toString\n${big},25,5\nconstructor,50,${big}\n__proto__,40,2\nhasOwnProperty,,\n`,
+    "pipeline-coverage": `__proto__,constructor,Amount,Stage,Owner,Close Date,toString\n${big},1,10,__proto__,__proto__,2027-03-01,2\nsmall,1,20,constructor,constructor,2027-03-01,2\nx,1,30,${big},hasOwnProperty,2027-05-01,3\ny,1,5,toString,${big},,1\n`,
+    "gtm-systems-scorecard": `__proto__,constructor,toString\ncrm-duplicates,0,${big}\n__proto__,1,x\nconstructor,2,y\ncrm-ownership,${big},z\nai-undo,n,toString\n`,
   };
   const rules = path.join(dir, "rules.json");
   fs.writeFileSync(rules, JSON.stringify({ owners: [{ owner: "__proto__", territories: ["constructor", "toString"] }, { owner: "constructor", territories: ["__proto__"] }, { owner: "hasOwnProperty", territories: ["valueOf"] }] }));
@@ -543,6 +629,18 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
     "sales-cycle-length": [
       ["--by", "toString"],
       ["--by", "__proto__", "--name", "__proto__", "--won", "__proto__,closed won", "--lost", "constructor,closed lost"],
+    ],
+    "reverse-funnel": [
+      ["--target", "1000", "--deal-size", "10", "--stage", "__proto__", "--rate", "constructor", "--days", "toString"],
+      ["--target", "1000", "--deal-size", "10", "--stage", "__proto__", "--rate", "constructor", "--days", "toString", "--start", "2027-01-01", "--today", "2026-12-28", "--reps", "2"],
+    ],
+    "pipeline-coverage": [
+      ["--target", "1000", "--win-rate", "25", "--period-end", "2027-03-31", "--today", "2027-02-15"],
+      ["--target", "1000", "--win-rate", "25", "--period-end", "2027-03-31", "--today", "2027-02-15", "--name", "__proto__", "--owner", "Owner", "--stage-rates", "__proto__=50,constructor=10,valueOf=5"],
+    ],
+    "gtm-systems-scorecard": [
+      ["--question", "1", "--answer", "2", "--notes", "3"],
+      ["--question", "__proto__", "--answer", "constructor", "--notes", "toString", "--company", "__proto__"],
     ],
   };
   NAMES.forEach((name) => {
@@ -584,6 +682,21 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
   const cycle = JSON.parse(runSkill("sales-cycle-length", path.join(dir, "sales-cycle-length.csv"), "--by", "toString", "--json").out);
   assert.deepEqual(cycle.by.groups.map((entry) => (entry.value.length < 100 ? entry.value : "long")).sort(), ["__proto__", "constructor", "long"]);
   assert.deepEqual(cycle.closedBeforeCreated.list.map((entry) => entry.row), [4]);
+  const reverse = JSON.parse(runSkill("reverse-funnel", path.join(dir, "reverse-funnel.csv"), ...options["reverse-funnel"][0], "--json").out);
+  assert.deepEqual(reverse.stages.map((entry) => (entry.name.length < 100 ? entry.name : "long")), ["long", "constructor", "__proto__", "hasOwnProperty"]);
+  assert.deepEqual(reverse.stages.map((entry) => entry.count), [2000, 500, 250, 100]);
+  assert.equal(reverse.warnings.length, 1);
+  const coverage = JSON.parse(runSkill("pipeline-coverage", path.join(dir, "pipeline-coverage.csv"), ...options["pipeline-coverage"][1], "--json").out);
+  assert.deepEqual(coverage.byStage.map((entry) => [entry.stage.length < 100 ? entry.stage : "long", entry.winRate, entry.weighted]), [["__proto__", 50, 5], ["constructor", 10, 2], ["long", 25, 0], ["toString", 25, 1.25]]);
+  assert.deepEqual(coverage.stageRatesNotInFile, ["valueOf"]);
+  assert.deepEqual(coverage.byOwner.map((entry) => (entry.owner.length < 100 ? entry.owner : "long")), ["hasOwnProperty", "constructor", "__proto__", "long"]);
+  assert.equal(coverage.cannotCloseInTime.total.deals, 1);
+  const card = JSON.parse(runSkill("gtm-systems-scorecard", path.join(dir, "gtm-systems-scorecard.csv"), ...options["gtm-systems-scorecard"][0], "--json").out);
+  assert.deepEqual(card.gaps.map((entry) => entry.id), ["crm-duplicates", "ai-undo"]);
+  assert.deepEqual(card.rowsThatNameNoQuestion.list.map((entry) => entry.value), ["__proto__", "constructor"]);
+  assert.deepEqual(card.answersNotRead.map((entry) => entry.question), ["crm-ownership"]);
+  assert.deepEqual([card.overall.points, card.overall.available, card.overall.percent], [0, 6, 0]);
+  assert.deepEqual(Object.keys(Object.prototype), []);
 });
 
 test("a rules file is parsed strictly and can never cause a read or a write", (t) => {
@@ -661,7 +774,7 @@ test("the link checker treats links as text and has no way to open one", () => {
 
 test("the sample files use only reserved example domains and 555-01 phone numbers", () => {
   const samples = allFiles(path.join(root, "skills"), []).filter((file) => file.split(path.sep).includes("sample"));
-  assert.equal(samples.length, 14);
+  assert.equal(samples.length, 18);
   samples.forEach((file) => {
     const text = fs.readFileSync(file, "utf8");
     (text.match(/[a-z0-9.-]+\.[a-z]{2,}\b/gi) || [])
@@ -696,8 +809,27 @@ test("the documents carry no sales language, no markup and no outside links", ()
   // its sibling, the other tools in the series, the author's tools pages and the Node.js site.
   links
     .filter((link) => !/^https:\/\/[a-z.]+\.example($|[\/"])/.test(link))
-    .forEach((link) => assert.match(link, /^https:\/\/(github\.com\/shenrydev\/(gtm-agent-skills|dedupe-cli)\b|github\.com\/shenrydev\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|Dedupe-CLI|GTMMCPserver|RevOpspluginforClaudeCode|awesome-gtm-engineering)$|seankhenry\.com\/tools(\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering))?$|nodejs\.org$)/, link));
-  assert.equal(links.filter((link) => link.includes("seankhenry.com")).length, 8);
+    .forEach((link) => assert.match(link, /^https:\/\/(github\.com\/shenrydev\/(gtm-agent-skills|dedupe-cli)\b|github\.com\/shenrydev\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|Dedupe-CLI|GTMMCPserver|RevOpspluginforClaudeCode|awesome-gtm-engineering|agent-guardrail-starter|GTM-Systems-Scorecard|ICP-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator)$|seankhenry\.com\/tools(\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering|agent-guardrail-starter|gtm-systems-scorecard|icp-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator))?$|nodejs\.org$)/, link));
+  assert.equal(links.filter((link) => link.includes("seankhenry.com")).length, 13);
+  // The table of the other tools lists every tool in the series but this one.
+  const rows = read("README.md").split("## More free GTM tools")[1].split("\n").filter((line) => /^\| \[/.test(line));
+  assert.deepEqual(rows.map((line) => /^\| \[([^\]]+)\]/.exec(line)[1]), [
+    "Speed-to-Lead Calculator",
+    "CRM Dedupe Auditor",
+    "Rev Share and Payout Calculator",
+    "Dedupe CLI",
+    "GTM MCP Server",
+    "RevOps Plugin for Claude Code",
+    "Awesome GTM Engineering",
+    "Agent Guardrail Starter",
+    "GTM Systems Scorecard",
+    "ICP Account Scorer",
+    "Reverse Funnel Calculator",
+    "Pipeline Coverage Calculator",
+  ]);
+  rows.forEach((line) => assert.match(line, /^\| \[[^\]]+\]\(https:\/\/seankhenry\.com\/tools\/[a-z-]+\) \| [^|]+ \| \[Source\]\(https:\/\/github\.com\/shenrydev\/[A-Za-z-]+\) \|$/, line));
+  // No count of the tools or of another tool's features, which goes stale when one is added.
+  assert.doesNotMatch(read("README.md").split("## More free GTM tools")[1], /one of (two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|\d+)|with (\d+|ten|eleven|twelve|thirteen|fourteen|fifteen) (tools|skills)/i);
 });
 
 test("the test workflow is read only and pinned to a commit", () => {

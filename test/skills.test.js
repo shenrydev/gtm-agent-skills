@@ -6,7 +6,23 @@ const path = require("node:path");
 
 const root = path.join(__dirname, "..");
 const skillsDir = path.join(root, "skills");
-const SKILLS = ["cold-email-review", "crm-dedupe", "forecast-check", "funnel-conversion", "icp-scoring", "lead-routing-audit", "pipeline-hygiene", "sales-cycle-length", "speed-to-lead-audit", "territory-balance", "utm-audit", "win-loss-summary"];
+const SKILLS = [
+  "cold-email-review",
+  "crm-dedupe",
+  "forecast-check",
+  "funnel-conversion",
+  "gtm-systems-scorecard",
+  "icp-scoring",
+  "lead-routing-audit",
+  "pipeline-coverage",
+  "pipeline-hygiene",
+  "reverse-funnel",
+  "sales-cycle-length",
+  "speed-to-lead-audit",
+  "territory-balance",
+  "utm-audit",
+  "win-loss-summary",
+];
 const SCRIPTS = {
   "pipeline-hygiene": "pipeline.js",
   "speed-to-lead-audit": "response-times.js",
@@ -18,9 +34,16 @@ const SCRIPTS = {
   "win-loss-summary": "win-loss.js",
   "funnel-conversion": "funnel.js",
   "sales-cycle-length": "cycle.js",
+  "reverse-funnel": "reverse-funnel.js",
+  "pipeline-coverage": "coverage.js",
+  "gtm-systems-scorecard": "scorecard.js",
 };
+// A script may also carry a file of fixed content that it loads. The scorecard
+// keeps its thirty questions in one. Such a file holds data and loads nothing.
+const DATA = { "gtm-systems-scorecard": ["questions.js"] };
+const filesOf = (name) => ["common.js", "csv.js", SCRIPTS[name]].concat(DATA[name] || []);
 // The scripts whose answer depends on what day it is. Each takes --today.
-const DATED = ["forecast-check", "lead-routing-audit", "pipeline-hygiene", "win-loss-summary"];
+const DATED = ["forecast-check", "lead-routing-audit", "pipeline-coverage", "pipeline-hygiene", "reverse-funnel", "win-loss-summary"];
 const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
 
 // Runs a function with the clock moved a year and a day on, so a number that
@@ -52,7 +75,7 @@ function parts(name) {
   return { lines: found[1].split("\n"), body: found[2] };
 }
 
-test("there are exactly twelve skills, each in its own folder", () => {
+test("there are exactly fifteen skills, each in its own folder", () => {
   const folders = fs
     .readdirSync(skillsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -96,7 +119,7 @@ SKILLS.forEach((name) => {
 Object.keys(SCRIPTS).forEach((name) => {
   test(`${name}: has its script, its own helpers, a sample, and names them in SKILL.md`, () => {
     const scripts = fs.readdirSync(path.join(skillsDir, name, "scripts")).sort();
-    assert.deepEqual(scripts, ["common.js", "csv.js", SCRIPTS[name]].sort());
+    assert.deepEqual(scripts, filesOf(name).sort());
     assert.ok(fs.readdirSync(path.join(skillsDir, name, "sample")).length >= 1);
     const { body } = parts(name);
     assert.ok(body.includes(`scripts/${SCRIPTS[name]}`));
@@ -125,7 +148,7 @@ Object.keys(SCRIPTS).forEach((name) => {
 
 test("each script only loads files from its own folder, so a skill works when copied alone", () => {
   Object.keys(SCRIPTS).forEach((name) => {
-    ["common.js", "csv.js", SCRIPTS[name]].forEach((file) => {
+    filesOf(name).forEach((file) => {
       const code = read("skills", name, "scripts", file);
       for (const found of code.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g)) {
         if (found[1].startsWith("node:")) continue;
@@ -140,7 +163,7 @@ test("each script only loads files from its own folder, so a skill works when co
 test("the copies of csv.js and common.js are byte-identical in every skill", () => {
   ["csv.js", "common.js"].forEach((file) => {
     const copies = Object.keys(SCRIPTS).map((name) => fs.readFileSync(path.join(skillsDir, name, "scripts", file)));
-    assert.equal(copies.length, 10);
+    assert.equal(copies.length, 13);
     copies.forEach((copy, index) => assert.ok(copy.equals(copies[0]), `${Object.keys(SCRIPTS)[index]}/scripts/${file} differs from the first copy`));
   });
 });
@@ -207,7 +230,7 @@ test("every sample output in the README is what the script really prints", () =>
   const readme = read("README.md");
   const runs = Object.fromEntries(Object.keys(SCRIPTS).map((name) => [SCRIPTS[name], name]));
   const pairs = Array.from(readme.matchAll(/```bash\n(node skills\/[^\n]+)\n```\n\n```\n([\s\S]*?)\n```/g));
-  assert.equal(pairs.length, 11);
+  assert.equal(pairs.length, 14);
   const seen = new Set();
   const before = process.cwd();
   process.chdir(root);
