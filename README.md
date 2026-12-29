@@ -2,13 +2,13 @@
 
 [![Tests](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml/badge.svg)](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml)
 
-Twelve skills that teach a coding agent common go-to-market operations jobs.
+Fifteen skills that teach a coding agent common go-to-market operations jobs.
 
 A skill is a folder with a `SKILL.md` file that tells an agent when to do a job and exactly how to do it. Some skills also carry a small script, so the agent runs tested code and reports real numbers, and does not make the arithmetic up.
 
-These work with Claude Code and with other agents that read the `SKILL.md` format. Ten of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
+These work with Claude Code and with other agents that read the `SKILL.md` format. Thirteen of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
 
-## The twelve skills
+## The fifteen skills
 
 | Skill | What it does | Runs |
 |---|---|---|
@@ -22,6 +22,9 @@ These work with Claude Code and with other agents that read the `SKILL.md` forma
 | [win-loss-summary](skills/win-loss-summary) | Summarizes closed deals: win rate by deals and by amount, days to close, loss reasons, and win rate by one column, with small-sample warnings. | `win-loss.js` |
 | [funnel-conversion](skills/funnel-conversion) | Counts how many records reached each stage of your funnel and the share that moved on to the next, with a warning on stages with too few records. | `funnel.js` |
 | [sales-cycle-length](skills/sales-cycle-length) | Measures days to close for won and lost deals: the median and the 90th percentile, overall and by one column. Flags rows that closed before they were created. | `cycle.js` |
+| [reverse-funnel](skills/reverse-funnel) | Works back from a revenue target, your deal size and your stage conversion rates to the count needed at each stage, and the date each must exist by. | `reverse-funnel.js` |
+| [pipeline-coverage](skills/pipeline-coverage) | Says whether your open deals are enough to reach a target: the gap, the coverage you have and the coverage your own win rate calls for, the pipeline that cannot close in time, and the new deals still needed. | `coverage.js` |
+| [gtm-systems-scorecard](skills/gtm-systems-scorecard) | Walks you through thirty questions about your go-to-market systems, scores six areas, ranks the gaps and writes a 90 day plan. | `scorecard.js` |
 | [crm-dedupe](skills/crm-dedupe) | Finds and merges duplicate records with the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli). | the CLI, through `npx` |
 | [cold-email-review](skills/cold-email-review) | Reviews an outbound email against a checklist and returns a rewrite. | nothing, text only |
 
@@ -75,7 +78,7 @@ Read a skill before you install it. A `SKILL.md` is instructions that your agent
 
 Each command below runs on the bundled sample file from the root of this repository. The output shown is what the script prints for that sample. The figures are examples from made-up data and say nothing about any real team.
 
-Four of the scripts use today's date: `pipeline.js`, `routing.js`, `forecast.js` and `win-loss.js`. Every command here that runs one of them passes a fixed `--today`, so the output below is the same on any day you run it. A test runs each command exactly as written, and again with the clock moved a year on, and fails if a single character differs.
+Six of the scripts use today's date: `pipeline.js`, `routing.js`, `forecast.js`, `win-loss.js`, `reverse-funnel.js` and `coverage.js`. Every command here that runs one of them passes a fixed `--today`, so the output below is the same on any day you run it. A test runs each command exactly as written, and again with the clock moved a year on, and fails if a single character differs.
 
 ### pipeline-hygiene
 
@@ -696,6 +699,149 @@ Close date before created date: 2 rows. Left out of the days. Check those dates 
 - `--min-sample` sets how many deals a line needs before it is shown without a warning. The default of 10 is a setting, not a standard.
 - `--out counted-deals.csv` saves every counted and flagged deal with "Outcome", "Days to close" and "Problem" columns.
 
+### reverse-funnel
+
+```bash
+node skills/reverse-funnel/scripts/reverse-funnel.js skills/reverse-funnel/sample/funnel.csv --target 500000 --deal-size 18000 --period quarter --start 2027-01-01 --reps 4 --today 2026-12-28
+```
+
+```
+File: skills/reverse-funnel/sample/funnel.csv
+Today: 2026-12-28
+Columns used: Stage (stage), Conversion Rate (rate), Days To Next (days)
+Target: 500,000 in one quarter. Average deal size: 18,000.
+Period: 2027-01-01 to 2027-03-31 (90 days)
+Deals needed: 28. 500,000 / 18,000 = 27.7778, rounded up to 28 because part of a deal cannot be closed.
+Full cycle: 96 days from Lead to Closed won
+Each count is rounded up on its own from its exact figure. This is arithmetic on the rates given, not a forecast.
+
+Stage           Rate to next  Needed  Per month  Per week  Per rep  Create by
+Lead                     25%   2,526      841.8     194.3    631.4  2026-12-25  Already in the past, and before the period starts
+Qualified lead           40%     632      210.5      48.6    157.9  2026-12-30  Before the period starts
+Meeting                  50%     253       84.2      19.5     63.2  2027-01-09
+Opportunity              22%     127       42.1       9.8     31.6  2027-01-30
+Closed won                        28        9.3       2.2        7  2027-03-31
+Per rep divides the count for the whole period evenly across 4 reps.
+
+Warnings: 3
+  The full cycle is 96 days and the period is 90 days long. Lead volume created on the first day of the period cannot close inside it.
+  Must exist before the period starts on 2027-01-01: Lead (by 2026-12-25) and Qualified lead (by 2026-12-30). Volume created inside the period is too late for these at the stage lengths given.
+  Create by date already in the past: Lead (2026-12-25). Whatever did not exist by then cannot close inside the period at the stage lengths given.
+```
+
+- The file has one row for each stage of your funnel, earliest first, with the share that moves on to the next stage and, if you know it, the days that step takes. The last row is the stage where a deal is won.
+- `--target` and `--deal-size` are needed. Deals needed is one divided by the other, rounded up, with the division shown.
+- Each count is the count at the next stage divided by the rate between them. It starts from the exact deals figure, and each count is rounded up on its own, so a shown count times a shown rate can be off by one from the next shown count.
+- `--start` is the first day of the period, and `--period` is `month`, `quarter` or `year`. "Create by" is the last day of the period less the days from that stage to the won deal. A date that has passed, or that falls before the period starts, is flagged.
+- A blank rate or a rate of 0% never gives a wrong number. The stages that depend on it show `n/a`, and the report says which rate is missing.
+- `--reps` adds a per rep column. `--out stage-counts.csv` saves one row for each stage with the exact figure behind each count.
+- The math is the same as the [Reverse Funnel Calculator](https://github.com/shenrydev/reverse-funnel-calculator), a browser tool by the same author. This sample is that tool's example at its main rates, and a test holds the numbers to it. The script leaves out the calculator's split by source, its sensitivity table and its what-if.
+
+### pipeline-coverage
+
+```bash
+node skills/pipeline-coverage/scripts/coverage.js skills/pipeline-coverage/sample/open-deals.csv --target 1000000 --closed-won 380000 --win-rate 25 --cycle-days 40 --avg-deal 35000 --period-end 2027-03-31 --today 2027-02-15 --stage-rates Discovery=10,Qualified=15,Proposal=25,Negotiation=45,Contract=70
+```
+
+```
+File: skills/pipeline-coverage/sample/open-deals.csv
+Today: 2027-02-15
+Period ends: 2027-03-31 (in 44 days)
+Columns used: Amount (amount), Stage (stage), Close date (close date), Created date (created), Owner (owner), Deal (name)
+Rows: 40 (40 open deals, 0 left out as closed, 0 skipped)
+Win rate: 25%. Stage rates: Discovery 10%, Qualified 15%, Proposal 25%, Negotiation 45%, Contract 70%
+Sales cycle: 40 days
+
+Short by 221,950. You need 26 more deals created by 2027-02-19.
+
+Measure                                           Value
+Target                                            1,000,000
+Closed won so far                                 380,000
+Gap to target                                     620,000
+Open pipeline                                     1,469,000 in 40 deals
+Cannot close in time                              225,000 in 6 deals
+Usable pipeline                                   1,244,000
+Coverage you have (usable pipeline / gap)         2.0x
+Coverage you need (1 / win rate)                  4.0x at a 25% win rate
+Weighted pipeline (by stage)                      398,050
+Expected landing (closed won + weighted)          778,050
+Short of target by                                221,950
+New pipeline needed                               887,800
+New deals needed                                  26 at 35,000 each
+Last day to create a deal that can close in time  2027-02-19 (in 4 days)
+The coverage you need is 1 divided by your win rate. The "3x" rule of thumb is only right at a 33.3% win rate. Yours is below that, so you need more than 3x.
+
+Cannot close in time: 6 deals, 225,000. Left out of usable pipeline.
+  Close date after the period ends: 6 deals, 225,000
+
+Stage        Deals  Open pipeline  Usable pipeline  Win rate  Weighted
+Discovery        9        251,000          134,000       10%    13,400
+Qualified       10        328,000          252,000       15%    37,800
+Proposal        10        427,000          395,000       25%    98,750
+Negotiation      7        304,000          304,000       45%   136,800
+Contract         4        159,000          159,000       70%   111,300
+
+What is still to close is split evenly across the owners in the file. Coverage is usable pipeline divided by that share.
+Owner   Deals  Open pipeline  Usable pipeline  Weighted  Still to close  Coverage  Expected gap
+Priya      10        413,000          321,000   105,400         155,000      2.1x        49,600
+Avery      10        372,000          330,000   111,500         155,000      2.1x        43,500
+Mateo      10        355,000          305,000   104,800         155,000      2.0x        50,200
+Jordan     10        329,000          288,000    76,350         155,000      1.9x        78,650
+
+Deals to check: 5 (3 with a close date that has passed, 1 with no close date, 1 with no amount). They stay in usable pipeline. A deal with no amount counts as zero.
+  row 7   Close date has passed  Example deal 06 | Proposal | Avery
+  row 11  No amount              Example deal 10 | Qualified | Avery
+  row 21  No close date          Example deal 20 | Proposal | Jordan
+  row 26  Close date has passed  Example deal 25 | Qualified | Priya
+  row 37  Close date has passed  Example deal 36 | Proposal | Mateo
+```
+
+- `--target`, `--win-rate` and `--period-end` are needed. `--closed-won` is what has closed so far, `--cycle-days` is your average sales cycle and `--avg-deal` is your average deal size.
+- The coverage you need is 1 divided by your own win rate. At 25% that is 4.0x. The "3x" rule of thumb is only right at a 33.3% win rate.
+- A deal cannot close in time when its close date is after the period ends, or when its created date plus the average cycle is after the period ends. Those deals are left out of usable pipeline.
+- `--stage-rates` gives a win rate for a stage. A stage that is not listed uses `--win-rate`. New pipeline is always worked out at the overall win rate, because a deal that does not exist yet has no stage.
+- A row in a stage named closed, won or lost is left out, since it is not open pipeline. A row with an amount or a date that cannot be read is skipped. The report counts both.
+- Deals to check stay in usable pipeline: a close date that has passed, no close date, or no amount.
+- `--out counted-deals.csv` saves every open deal with "Counted as", "Win rate %", "Weighted amount" and "To check" columns.
+- The math is the same as the [Pipeline Coverage Calculator](https://github.com/shenrydev/pipeline-coverage-calculator), a browser tool by the same author. This sample is that tool's 40 example deals, with one stage renamed, and a test holds the numbers to it. This is an estimate from your own numbers, not a forecast.
+
+### gtm-systems-scorecard
+
+With the skill installed, ask the agent to run the scorecard. It asks the thirty questions one area at a time, writes your answers to a new file, and scores them. The answers of a made-up company are included. These are the first lines of its report:
+
+```bash
+node skills/gtm-systems-scorecard/scripts/scorecard.js skills/gtm-systems-scorecard/sample/answers.csv
+```
+
+```
+File: skills/gtm-systems-scorecard/sample/answers.csv
+GTM Systems Scorecard
+This is a self-assessment built from the answers given. It is not a benchmark against other companies.
+Columns used: Question ID (question), Answer (answer), Notes (notes)
+Questions answered: 30 of 30 (2 not sure, 1 does not apply)
+Overall score: 39%, Ad hoc (34 of 87 points)
+Not sure counts as 0 points. Not knowing is itself a finding, and finding out is the first step for each of those.
+
+Area                            Score  Level    Answered
+CRM data quality                  33%  Ad hoc   5 of 5
+Lead routing and speed to lead    40%  Managed  5 of 5
+Pipeline and forecasting          60%  Managed  5 of 5
+Reporting and attribution         33%  Ad hoc   5 of 5
+Tools and automation              47%  Managed  5 of 5
+AI and agent readiness            20%  Ad hoc   5 of 5
+
+Gaps: 19. A gap is a question answered 0 or 1, or not sure.
+Ranked by lowest score first (not sure counts as 0), then by the impact weight of the question, then by the order of the questions.
+```
+
+- The report goes on with the 90 day plan: gaps 1 to 3 in days 1 to 30, 4 to 6 in days 31 to 60 and 7 to 9 in days 61 to 90, each with what is true now, what good looks like and a first step. The rest are listed after day 90.
+- The answers file has one row for each question, with the question's ID and the answer: `0`, `1`, `2` or `3` for the statement that is true today, `n` for not sure, or `x` for does not apply.
+- A score is points earned out of points available, as a whole percent. Not sure counts as 0. Does not apply and no answer are left out.
+- A gap is a question answered 0 or 1, or not sure. Gaps are ranked by lowest score first, then by the impact weight of the question, then by question order.
+- `--questions` prints every question with its four statements, and scores nothing. `skills/gtm-systems-scorecard/sample/blank-answers.csv` is a blank answers file to start from.
+- `--company` puts a name in the heading. `--out ranked-gaps.csv` saves the ranked gaps, one row each, with your notes.
+- The questions and the scoring rules are those of the [GTM Systems Scorecard](https://github.com/shenrydev/GTM-Systems-Scorecard), a browser tool by the same author. This sample is that tool's example, and a test holds the score to it. It is a self-assessment, not a benchmark.
+
 ### crm-dedupe
 
 This skill has no script of its own. It teaches the agent to run the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli), which `npx` downloads from GitHub the first time. The CLI itself makes no network calls. A small sample file is included:
@@ -739,7 +885,7 @@ The agent answers under four headings: what works, what to change, a rewritten v
 
 ## Use the scripts without an agent
 
-The ten scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
+The thirteen scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
 
 ```bash
 node skills/pipeline-hygiene/scripts/pipeline.js --help
@@ -795,7 +941,7 @@ node skills/territory-balance/scripts/balance.js skills/territory-balance/sample
 ```
 
 - Every object has `file`, and `saved`, which is the `--out` path or `null`.
-- In `balance.js`, `win-loss.js` and `funnel.js` a rate or share is a number of percent with one decimal place, such as `39.1`. The other scripts give the counts behind each percentage.
+- In `balance.js`, `win-loss.js` and `funnel.js` a rate or share is a number of percent with one decimal place, such as `39.1`. `coverage.js` gives a coverage ratio with one decimal place, and `scorecard.js` gives a score as a whole percent. `reverse-funnel.js` gives each count with the exact figure it was rounded up from. The other scripts give the counts behind each percentage.
 - A time is a number of minutes or days, not written out as "2 h 5 min".
 - Text from your file is escaped, so the output is safe to print to a terminal.
 
@@ -821,7 +967,7 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 - Dates are read in two forms: `2026-03-09` and `3/9/2026`, each with an optional time. Other forms, such as "March 9", a two-digit year or a spreadsheet day count, are counted as unreadable and left out. `3/4/2026` is read month first unless you pass `--day-first`.
 - No time zones are applied. If two timestamp columns come from systems in different zones, the gap between them is off by that difference.
 - Amounts are read with a comma as the thousands mark and a period as the decimal mark. Currencies are not converted. Totals over a file that mixes currencies mean nothing.
-- `pipeline.js`, `routing.js` and `forecast.js` count days from `--today`, and `win-loss.js` counts no deal closed after it. Leave it out and they use your machine's date and say so on the "Today" line.
+- `pipeline.js`, `routing.js`, `forecast.js` and `coverage.js` count days from `--today`, and `win-loss.js` counts no deal closed after it. `reverse-funnel.js` uses it only to say that a create by date has passed, and only when you give `--start`. Leave it out and they use your machine's date and say so on the "Today" line.
 - `pipeline.js` knows only what the export holds. It cannot tell whether a deal is real.
 - `response-times.js` cannot see a call or message that was never logged in the file.
 - `score.js` adds up points you chose. It does not learn from outcomes and does not predict who will buy.
@@ -830,6 +976,9 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 - `win-loss.js` counts what the records say. A loss reason is whatever was typed in, a small group gives a rate that one deal can swing, and a past win rate is not a forecast.
 - `funnel.js` counts where records stand in the export. It assumes a record passed through every stage before its own, so a skipped stage or a record moved back is not seen. Open records can still move on, and a lost record with no known stage is counted in the first stage only.
 - `cycle.js` counts days between the created date and the close date as the records hold them. A created date reset by an import, or a deal opened late in the CRM, makes a cycle look shorter than it was. A past cycle length is not a forecast.
+- `reverse-funnel.js` is arithmetic on the rates you give. It treats every deal as the average size, every stage as taking its average days and every rate as fixed. It knows nothing about pipeline you already have. A funnel has 2 to 8 stages.
+- `coverage.js` assumes the future closes like the past. One win rate and one cycle length stand in for every deal, a row is left out as closed by its stage name alone, and the owner table does not know what each owner has already closed.
+- `scorecard.js` scores the answers it is given. It cannot check that an answer is true, it has no data about any other company, and its ranking uses fixed weights that may not match your priorities.
 - `forecast.js` checks whether a record supports its forecast category. It is not a forecast. A tidy record can still be a deal that does not close.
 - `utm.js` does not check that a link loads, where it leads, or what your reporting tool does with a value. It flags placeholder values in curly braces as unusual characters.
 - The cold-email-review skill is a checklist applied by a language model. It can miss things. It cannot verify a claim, check deliverability, or tell you an email is lawful.
@@ -841,11 +990,11 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 node --test
 ```
 
-There is no build step and nothing to install. The shared helpers `csv.js` and `common.js` are copied into each skill that has a script, so each folder works alone. A test fails if the copies differ.
+There is no build step and nothing to install. The shared helpers `csv.js` and `common.js` are copied into each skill that has a script, so each folder works alone. A test fails if the copies differ. The scorecard skill also carries `questions.js`, a file of its thirty questions that holds data and loads nothing.
 
 ## More free GTM tools
 
-This is one of eight open source tools in the same series. Each one is free, has no signup, and keeps your data on your machine.
+This is one of a series of open source tools. Each one is free, has no signup, and keeps your data on your machine.
 
 | Tool | What it does | Code |
 |---|---|---|
@@ -853,9 +1002,14 @@ This is one of eight open source tools in the same series. Each one is free, has
 | [CRM Dedupe Auditor](https://seankhenry.com/tools/crm-dedupe-auditor) | Finds likely duplicate records in a CRM export and says why each pair matched. Runs in the browser. | [Source](https://github.com/shenrydev/crm-dedupe-auditor) |
 | [Rev Share and Payout Calculator](https://seankhenry.com/tools/rev-share-payout-calculator) | Partner payouts, tiers, holds and statements from one file. Runs in the browser. | [Source](https://github.com/shenrydev/rev-share-payout-calculator) |
 | [Dedupe CLI](https://seankhenry.com/tools/dedupe-cli) | The duplicate finder as a terminal command, with merge plans and cleaned files. | [Source](https://github.com/shenrydev/Dedupe-CLI) |
-| [GTM MCP Server](https://seankhenry.com/tools/gtm-mcp-server) | A read-only local MCP server with thirteen tools for CRM exports. | [Source](https://github.com/shenrydev/GTMMCPserver) |
+| [GTM MCP Server](https://seankhenry.com/tools/gtm-mcp-server) | A read-only local MCP server with tools for CRM exports. | [Source](https://github.com/shenrydev/GTMMCPserver) |
 | [RevOps Plugin for Claude Code](https://seankhenry.com/tools/revops-plugin) | The skills, an analyst agent and the server in one install. | [Source](https://github.com/shenrydev/RevOpspluginforClaudeCode) |
 | [Awesome GTM Engineering](https://seankhenry.com/tools/awesome-gtm-engineering) | A curated list of open source GTM tools, with the license on every entry. | [Source](https://github.com/shenrydev/awesome-gtm-engineering) |
+| [Agent Guardrail Starter](https://seankhenry.com/tools/agent-guardrail-starter) | A plan, limits, approval, a receipt and an undo between an automated agent and changes to your CRM records. | [Source](https://github.com/shenrydev/agent-guardrail-starter) |
+| [GTM Systems Scorecard](https://seankhenry.com/tools/gtm-systems-scorecard) | Grades your go-to-market systems across six areas and ranks your own gaps. Runs in the browser. | [Source](https://github.com/shenrydev/GTM-Systems-Scorecard) |
+| [ICP Account Scorer](https://seankhenry.com/tools/icp-account-scorer) | Scores every account in a CSV from 0 to 100 against your ideal customer profile, with a tier and the reasons. Runs in the browser. | [Source](https://github.com/shenrydev/ICP-account-scorer) |
+| [Reverse Funnel Calculator](https://seankhenry.com/tools/reverse-funnel-calculator) | Works back from a revenue target to the deals, meetings and leads it takes, and the date each must exist by. Runs in the browser. | [Source](https://github.com/shenrydev/reverse-funnel-calculator) |
+| [Pipeline Coverage Calculator](https://seankhenry.com/tools/pipeline-coverage-calculator) | Whether you have enough pipeline to hit the number, and how much more you need if you do not. Runs in the browser. | [Source](https://github.com/shenrydev/pipeline-coverage-calculator) |
 
 Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 

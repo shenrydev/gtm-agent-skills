@@ -1,7 +1,7 @@
 {
   "name": "gtm-agent-skills",
-  "version": "0.4.0",
-  "description": "Twelve agent skills for go-to-market operations work: pipeline hygiene, speed to lead, account scoring, UTM checks, lead routing, forecast checks, territory balance, win loss summaries, funnel conversion, sales cycle length, CRM dedupe and cold email review. No dependencies, no network code.",
+  "version": "0.5.0",
+  "description": "Fifteen agent skills for go-to-market operations work: pipeline hygiene, speed to lead, account scoring, UTM checks, lead routing, forecast checks, territory balance, win loss summaries, funnel conversion, sales cycle length, reverse funnel math, pipeline coverage, a GTM systems scorecard, CRM dedupe and cold email review. No dependencies, no network code.",
   "private": false,
   "license": "MIT",
   "author": "Sean Henry",
@@ -35,6 +35,9 @@
     "win-loss",
     "funnel-conversion",
     "sales-cycle",
+    "reverse-funnel",
+    "pipeline-coverage",
+    "scorecard",
     "utm",
     "csv",
     "data-quality"
