@@ -326,3 +326,20 @@ test("the sample command in every SKILL.md runs as written and gives the same an
     assert.equal(onAnotherDay(once), real, `${name} gives a different answer on another day`);
   });
 });
+
+test("the two skills that write their own input file say when a file may be corrected, and never tell the agent to rewrite the user's", () => {
+  ["gtm-systems-scorecard", "reverse-funnel"].forEach((name) => {
+    const { body } = parts(name);
+    const never = body.slice(body.indexOf("\n## Never\n"));
+    assert.match(never, /Never edit the input file when it is one the user gave you\. A file you wrote for this skill may be corrected, but only after the user agrees to the change\./, name);
+    // Outside the Never section, a correction is tied to a file the skill wrote or to a new copy.
+    const before = body.slice(0, body.indexOf("\n## Never\n"));
+    assert.doesNotMatch(before, /Fix the answers file with the user/, name);
+    before.split("\n").filter((line) => /\b(fix|correct|change|edit|rewrite|update)\b[^.]*\bfile\b/i.test(line)).forEach((line) => assert.match(line, /you wrote|new file|new copy/, `${name}: ${line}`));
+  });
+  const scorecard = parts("gtm-systems-scorecard").body;
+  assert.match(scorecard, /If you wrote the answers file for this skill, correct it once the user agrees to the change and run it again\. If the user gave you the file, do not edit it/);
+  const reverse = parts("reverse-funnel").body;
+  assert.match(reverse, /write a second stages file as a new file with the rate the user gives/);
+  assert.doesNotMatch(reverse, /Run it twice and compare/);
+});

@@ -71,7 +71,7 @@ A filled-in example for a made-up company is in this skill's `sample` folder as 
 ## Check the setup lines first
 
 - "Columns used": if a column was missed, name it by header or position: `--question 1`, `--answer "Level"`, `--notes none`.
-- "Not in the file", "Answers not read" and "Rows that name no question" each mean an answer did not count. Fix the answers file with the user and run it again.
+- "Not in the file", "Answers not read" and "Rows that name no question" each mean an answer did not count. Tell the user which. If you wrote the answers file for this skill, correct it once the user agrees to the change and run it again. If the user gave you the file, do not edit it: ask them to fix it, or offer to write a corrected copy as a new file.
 
 ## How to read the output
 
@@ -97,7 +97,7 @@ Offer to save the ranked gaps with `--out`.
 ## Never
 
 - Never upload the answers, paste them into a web tool, or send them anywhere. The script runs on this machine.
-- Never edit the input file. To save results, use `--out` with a new file name. Do not pass `--force` unless the user asks to replace a file.
+- Never edit the input file when it is one the user gave you. A file you wrote for this skill may be corrected, but only after the user agrees to the change. To save results, use `--out` with a new file name. Do not pass `--force` unless the user asks to replace a file.
 - Never invent a number. Every score, level and rank you report must come from the script's output for this file.
 - Never answer a question for the user, nudge them towards a higher statement, or change an answer after they gave it.
 - Never reword a question or its statements when you ask it, and never add or drop a question.

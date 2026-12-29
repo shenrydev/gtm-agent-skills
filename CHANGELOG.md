@@ -24,3 +24,4 @@ Fifteen skills, up from twelve. Thirteen of them run a script.
 - The guard tests cover the three new scripts: no network, no shell, no code built from text, no write outside `--out`, formulas in saved files made safe, hostile and very large input.
 - `questions.js` is the one file in a `scripts` folder that is not a script or a shared helper. It holds data and loads nothing, and only `scorecard.js` loads it. The guard tests were widened to allow exactly that file and nothing else.
 - `scorecard.js` prints the address of a free tool beside some gaps. It is text. No script opens an address.
+- The `reverse-funnel` and `gtm-systems-scorecard` skills, where the agent writes the input file itself, state one rule: never edit a file the user gave, and correct a file written for the skill only after the user agrees.
