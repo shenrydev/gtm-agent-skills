@@ -1150,7 +1150,7 @@ There is no build step and nothing to install. The shared helpers `csv.js` and `
 
 ## More free GTM tools
 
-This is one of a series of open source tools. Each one is free, has no signup, and keeps your data on your machine.
+This is one of a series of open source tools. Each one is free, has no signup, and keeps your data on your machine. Three of them can optionally send text you pick to a model provider, with your own key, and only when you turn that on.
 
 | Tool | What it does | Code |
 |---|---|---|
