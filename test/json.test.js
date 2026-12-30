@@ -27,6 +27,8 @@ const SCRIPTS = {
     extra: ["--target", "1000000", "--closed-won", "380000", "--win-rate", "25", "--cycle-days", "40", "--avg-deal", "35000", "--period-end", "2027-03-31", "--today", "2027-02-15", "--stage-rates", "Discovery=10,Qualified=15,Proposal=25,Negotiation=45,Contract=70"],
   },
   "gtm-systems-scorecard": { script: "scorecard.js", sample: "answers.csv", extra: ["--company", "Larkspur Freight"] },
+  "sales-capacity": { script: "capacity.js", sample: "capacity-plan.json", extra: [] },
+  "cac-payback-ltv": { script: "cac-ltv.js", sample: "unit-economics.json", extra: [] },
 };
 const NAMES = Object.keys(SCRIPTS);
 
@@ -52,7 +54,7 @@ function numbersIn(value, found) {
 test("this file covers every script in the repository", () => {
   const withScripts = fs.readdirSync(path.join(root, "skills")).filter((name) => fs.existsSync(path.join(root, "skills", name, "scripts")));
   assert.deepEqual(withScripts.sort(), NAMES.slice().sort());
-  assert.equal(NAMES.length, 13);
+  assert.equal(NAMES.length, 15);
 });
 
 NAMES.forEach((name) => {
@@ -78,10 +80,10 @@ NAMES.forEach((name) => {
   test(`${name}: every number in the text report is in the JSON`, () => {
     const text = runScript(name, input, ...extra, "--limit", "100").out;
     const have = numbersIn(JSON.parse(runScript(name, input, ...extra, "--limit", "100", "--json").out[0]), new Set());
-    // The seven newer scripts carry their percentages in the JSON. The six
+    // The nine newer scripts carry their percentages in the JSON. The six
     // older ones carry the counts behind each percentage, and minutes in place
     // of a written-out time such as "17 h 16 min", so those are not compared.
-    const derived = ["territory-balance", "win-loss-summary", "funnel-conversion", "sales-cycle-length", "reverse-funnel", "pipeline-coverage", "gtm-systems-scorecard"].includes(name) ? /$^/g : /[+-]?\d+(\.\d+)?%|\b\d+(\.\d+)? (d|h|min)\b/g;
+    const derived = ["territory-balance", "win-loss-summary", "funnel-conversion", "sales-cycle-length", "reverse-funnel", "pipeline-coverage", "gtm-systems-scorecard", "sales-capacity", "cac-payback-ltv"].includes(name) ? /$^/g : /[+-]?\d+(\.\d+)?%|\b\d+(\.\d+)? (d|h|min)\b/g;
     let checked = 0;
     text.slice(1).forEach((line) => {
       // Wording that is the same for every file, not a result.

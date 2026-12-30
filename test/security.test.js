@@ -22,9 +22,15 @@ const SKILLS = {
   "reverse-funnel": { script: "reverse-funnel.js", sample: "funnel.csv", extra: ["--target", "500000", "--deal-size", "18000", "--start", "2027-01-01", "--today", "2026-12-28"] },
   "pipeline-coverage": { script: "coverage.js", sample: "open-deals.csv", extra: ["--target", "1000000", "--win-rate", "25", "--period-end", "2027-03-31", "--today", "2027-02-15", "--cycle-days", "40"] },
   "gtm-systems-scorecard": { script: "scorecard.js", sample: "answers.csv", extra: [] },
+  "sales-capacity": { script: "capacity.js", sample: "capacity-plan.json", extra: [] },
+  "cac-payback-ltv": { script: "cac-ltv.js", sample: "unit-economics.json", extra: [] },
 };
-// A file of fixed content that one script loads beside the two helpers. It holds data and loads nothing.
-const DATA = { "gtm-systems-scorecard": "questions.js" };
+// The two calculators read a small JSON file of numbers, not a table. Their
+// limit is 64 KB, and no text from the file reaches the file they save.
+const NUMBERS_ONLY = ["sales-capacity", "cac-payback-ltv"];
+// A file that one script loads beside the two helpers. It loads nothing itself:
+// the scorecard's questions, and the math of each of the two calculators.
+const DATA = { "gtm-systems-scorecard": "questions.js", "sales-capacity": "capacity-plan.js", "cac-payback-ltv": "ltv-model.js" };
 const NAMES = Object.keys(SKILLS);
 const sources = NAMES.flatMap((name) => ["csv.js", "common.js", SKILLS[name].script].concat(DATA[name] || []).map((file) => `skills/${name}/scripts/${file}`));
 const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
@@ -60,7 +66,7 @@ function allFiles(dir, list) {
 test("there are no dependencies, no install scripts and no lock file", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "gtm-agent-skills");
-  assert.equal(pkg.version, "0.5.0");
+  assert.equal(pkg.version, "0.6.0");
   assert.equal(pkg.private, false);
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.dependencies, undefined);
@@ -74,20 +80,20 @@ test("there are no dependencies, no install scripts and no lock file", () => {
   ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "node_modules"].forEach((name) => assert.equal(fs.existsSync(path.join(root, name)), false, name));
 });
 
-test("the scripts are exactly the forty files the security document lists", () => {
+test("the scripts are exactly the forty-eight files the security document lists", () => {
   const found = allFiles(path.join(root, "skills"), [])
     .filter((file) => /\.(c|m)?js$/.test(file))
     .map((file) => path.relative(root, file).split(path.sep).join("/"))
     .sort();
   assert.deepEqual(found, sources.slice().sort());
-  assert.equal(found.length, 40);
+  assert.equal(found.length, 48);
   const security = read("SECURITY.md");
   NAMES.forEach((name) => assert.ok(security.includes("`" + SKILLS[name].script + "`"), `SECURITY.md does not list ${SKILLS[name].script}`));
   assert.ok(security.includes("`common.js`") && security.includes("`csv.js`"));
   Object.values(DATA).forEach((file) => assert.ok(security.includes("`" + file + "`"), `SECURITY.md does not list ${file}`));
 });
 
-test("the scripts only load the file system and path modules, their own two helpers and one file of questions", () => {
+test("the scripts only load the file system and path modules, their own two helpers and one file of questions or math", () => {
   sources.forEach((file) => {
     const code = read(file);
     const loaded = Array.from(code.matchAll(/require\(\s*["']([^"']+)["']\s*\)/g), (found) => found[1]);
@@ -226,7 +232,7 @@ NAMES.forEach((name) => {
     fs.closeSync(handle);
     const tooBig = runSkill(name, ...args(huge));
     assert.equal(tooBig.code, 2);
-    assert.match(tooBig.err, /is over 50 MB/);
+    assert.match(tooBig.err, NUMBERS_ONLY.includes(name) ? /is over 64 KB/ : /is over 50 MB/);
     assert.equal(runSkill(name, ...args("-")).code, 2);
   });
 });
@@ -238,7 +244,8 @@ test("a file with more than 500,000 rows is refused, not read in part", (t) => {
   NAMES.forEach((name) => {
     const result = runSkill(name, table, ...SKILLS[name].extra.filter((value) => value !== "--by" && value !== "Owner"));
     assert.equal(result.code, 2, name);
-    assert.match(result.err, /has more than 500,000 rows\. Split it and run each part\./, name);
+    // The calculators read no table. They refuse the file for its size.
+    assert.match(result.err, NUMBERS_ONLY.includes(name) ? /is over 64 KB/ : /has more than 500,000 rows\. Split it and run each part\./, name);
     assert.equal(result.out, "", name);
   });
   const lines = path.join(dir, "long.txt");
@@ -337,6 +344,15 @@ const HOSTILE = {
     `ai-undo,n,${ESC}[0m\u0007`,
     `crm-duplicates,3,again\u2069`,
   ].join("\n"),
+  "sales-capacity": JSON.stringify({ name: `Pl${ESC}[2Jan${ESC}]0;owned\u0007 A\u202e\u009b31m\u2066`, first_month: "2027-01", target: 500000, quota: 600000, attainment: 80, ramped_reps: 1, ramp: [0, 50] }),
+  "cac-payback-ltv": JSON.stringify({
+    name: `Nu${ESC}[2Jmbers${ESC}]0;owned\u0007\u202e\u009b31m`,
+    spend: [{ name: `Paid${ESC}[31m media\u202e`, amount: 1000 }, { name: `Bra${ESC}]0;owned\u0007nd\u2066\u009b`, amount: 500, in_cac: false }],
+    customers: 10,
+    revenue: 50,
+    margin: 80,
+    churn: 2,
+  }),
 };
 
 NAMES.forEach((name) => {
@@ -486,6 +502,20 @@ NAMES.forEach((name) => {
         assert.doesNotMatch(shown.out + shown.err, CONTROL);
       });
     }
+    if (NUMBERS_ONLY.includes(name)) {
+      // A key, a value and broken JSON from the file are all named without their control characters.
+      const write = (file, text) => {
+        fs.writeFileSync(path.join(dir, file), text);
+        return [path.join(dir, file)];
+      };
+      const good = JSON.parse(HOSTILE[name]);
+      mistakes.push(
+        write("key.json", JSON.stringify(Object.assign({ [`ke${ESC}[31my\u202e`]: 1 }, good))),
+        write("currency.json", JSON.stringify(Object.assign({}, good, { currency: `US${ESC}[31mD` }))),
+        write("broken.json", `{"name": "x${ESC}[31m",`),
+        write("list.json", `["${ESC}[31m"]`),
+      );
+    }
     if (name === "icp-scoring") {
       const bad = path.join(dir, "bad.json");
       fs.writeFileSync(bad, JSON.stringify({ [`ke${ESC}[31my\u202e`]: 1, rules: [], tiers: [] }));
@@ -540,7 +570,7 @@ test("formula cells are made safe in every saved file, and plain numbers and pho
     // Every answer is 0, so every row is a gap and is saved with its note.
     "gtm-systems-scorecard": "Question ID,Answer,Notes\n" + FORMULAS.concat(keep).map((value, index) => `${SCORECARD_IDS[index]},0,${quote(value)}`).join("\n") + "\n",
   };
-  NAMES.forEach((name) => {
+  NAMES.filter((name) => !NUMBERS_ONLY.includes(name)).forEach((name) => {
     const input = path.join(dir, name + ".csv");
     fs.writeFileSync(input, inputs[name]);
     const out = path.join(dir, name + "-out.csv");
@@ -580,6 +610,65 @@ test("formula cells are made safe in every saved file, and plain numbers and pho
     // The raw file has no line that starts a cell with a formula character either.
     assert.doesNotMatch(text, /(^|,)"?[=@]/m, name);
   });
+});
+
+test("the two calculators save numbers only, so a formula typed as a name never reaches the saved file", (t) => {
+  const dir = tempDir(t);
+  const inputs = {
+    "sales-capacity": { name: FORMULAS[0], first_month: "2027-01", target: 900000, quota: 600000, attainment: 80, ramped_reps: 1 },
+    "cac-payback-ltv": { name: FORMULAS[0], spend: FORMULAS.map((value) => ({ name: value, amount: 100 })), customers: 3, revenue: 50, margin: -20, churn: 2 },
+  };
+  NUMBERS_ONLY.forEach((name) => {
+    const input = path.join(dir, name + ".json");
+    fs.writeFileSync(input, JSON.stringify(inputs[name]));
+    const out = path.join(dir, name + "-out.csv");
+    const result = runSkill(name, input, "--out", out);
+    assert.equal(result.code, 0, `${name}: ${result.err}`);
+    const text = fs.readFileSync(out, "utf8");
+    const saved = csv.parse(text);
+    assert.ok(saved.rows.length >= 12, name);
+    saved.rows.forEach((row) => row.forEach((cell) => assert.match(cell, /^(-?\d+(\.\d+)?|\d{4}-\d{2}|Yes|No|)$/, `${name} saved ${JSON.stringify(cell)}`)));
+    assert.doesNotMatch(text, /(^|,)"?[=@]/m, name);
+    assert.doesNotMatch(text, /HYPERLINK|cmd|SUM/, name);
+  });
+});
+
+test("the two calculators refuse a file over 64 KB and any key they do not know, such as __proto__", (t) => {
+  const dir = tempDir(t);
+  const base = {
+    "sales-capacity": { first_month: "2027-01", quota: 600000, attainment: 80, ramped_reps: 1 },
+    "cac-payback-ltv": { spend: [{ name: "__proto__", amount: 100 }, { name: "constructor", amount: 5 }], customers: 3, revenue: 50, margin: 80, churn: 2 },
+  };
+  NUMBERS_ONLY.forEach((name) => {
+    const write = (file, text) => {
+      fs.writeFileSync(path.join(dir, `${name}-${file}`), text);
+      return path.join(dir, `${name}-${file}`);
+    };
+    const out = path.join(dir, `${name}-out.csv`);
+    const big = runSkill(name, write("big.json", JSON.stringify(Object.assign({ name: "x".repeat(1024 * 1024) }, base[name]))), "--out", out);
+    assert.equal(big.code, 2, name);
+    assert.match(big.err, /is over 64 KB/, name);
+    const text = JSON.stringify(base[name]);
+    ["__proto__", "constructor", "toString", "out", "file", "path", "force", "include"].forEach((key) => {
+      const top = runSkill(name, write("top.json", `{"${key}": {"polluted": 1}, ${text.slice(1)}`), "--out", out);
+      assert.equal(top.code, 2, `${name} ${key}`);
+      assert.ok(top.err.includes(`key that is not allowed: "${key}"`), top.err);
+      assert.equal(top.out, "");
+    });
+    assert.equal(fs.existsSync(out), false, "a refused file saves nothing");
+    // The good file runs, and names that match built-in properties are only names.
+    const good = runSkill(name, write("good.json", text), "--json");
+    assert.equal(good.code, 0, good.err);
+    assert.equal(typeof JSON.parse(good.out), "object");
+  });
+  const nested = path.join(dir, "nested.json");
+  fs.writeFileSync(nested, '{"first_month": "2027-01", "quota": 1, "attainment": 1, "ramping": [{"start": "2026-11", "reps": 1, "__proto__": {"polluted": 1}}]}');
+  assert.match(runSkill("sales-capacity", nested).err, /Ramping row 1 has a key that is not allowed: "__proto__"/);
+  fs.writeFileSync(nested, '{"spend": [{"amount": 1, "__proto__": {"polluted": 1}}], "customers": 1, "revenue": 1, "margin": 1, "churn": 1}');
+  assert.match(runSkill("cac-payback-ltv", nested).err, /Spend line 1 has a key that is not allowed: "__proto__"/);
+  assert.deepEqual(JSON.parse(runSkill("cac-payback-ltv", path.join(dir, "cac-payback-ltv-good.json"), "--json").out).spend.lines.map((line) => line.name), ["__proto__", "constructor"]);
+  assert.equal({}.polluted, undefined);
+  assert.deepEqual(Object.keys(Object.prototype), []);
 });
 
 test("hostile inputs do not break a script: a 1 MB cell and headers named after built-in properties", (t) => {
@@ -643,7 +732,7 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
       ["--question", "__proto__", "--answer", "constructor", "--notes", "toString", "--company", "__proto__"],
     ],
   };
-  NAMES.forEach((name) => {
+  NAMES.filter((name) => !NUMBERS_ONLY.includes(name)).forEach((name) => {
     const input = path.join(dir, name + ".csv");
     fs.writeFileSync(input, inputs[name]);
     options[name].forEach((extra, index) => {
@@ -774,7 +863,7 @@ test("the link checker treats links as text and has no way to open one", () => {
 
 test("the sample files use only reserved example domains and 555-01 phone numbers", () => {
   const samples = allFiles(path.join(root, "skills"), []).filter((file) => file.split(path.sep).includes("sample"));
-  assert.equal(samples.length, 18);
+  assert.equal(samples.length, 20);
   samples.forEach((file) => {
     const text = fs.readFileSync(file, "utf8");
     (text.match(/[a-z0-9.-]+\.[a-z]{2,}\b/gi) || [])
@@ -809,8 +898,8 @@ test("the documents carry no sales language, no markup and no outside links", ()
   // its sibling, the other tools in the series, the author's tools pages and the Node.js site.
   links
     .filter((link) => !/^https:\/\/[a-z.]+\.example($|[\/"])/.test(link))
-    .forEach((link) => assert.match(link, /^https:\/\/(github\.com\/shenrydev\/(gtm-agent-skills|dedupe-cli)\b|github\.com\/shenrydev\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|Dedupe-CLI|GTMMCPserver|RevOpspluginforClaudeCode|awesome-gtm-engineering|agent-guardrail-starter|GTM-Systems-Scorecard|ICP-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator)$|seankhenry\.com\/tools(\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering|agent-guardrail-starter|gtm-systems-scorecard|icp-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator))?$|nodejs\.org$)/, link));
-  assert.equal(links.filter((link) => link.includes("seankhenry.com")).length, 13);
+    .forEach((link) => assert.match(link, /^https:\/\/(github\.com\/shenrydev\/(gtm-agent-skills|dedupe-cli)\b|github\.com\/shenrydev\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|Dedupe-CLI|GTMMCPserver|RevOpspluginforClaudeCode|awesome-gtm-engineering|agent-guardrail-starter|GTM-Systems-Scorecard|ICP-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator)$|seankhenry\.com\/tools(\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering|agent-guardrail-starter|gtm-systems-scorecard|icp-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator))?$|nodejs\.org$)/, link));
+  assert.equal(links.filter((link) => link.includes("seankhenry.com")).length, 17);
   // The table of the other tools lists every tool in the series but this one.
   const rows = read("README.md").split("## More free GTM tools")[1].split("\n").filter((line) => /^\| \[/.test(line));
   assert.deepEqual(rows.map((line) => /^\| \[([^\]]+)\]/.exec(line)[1]), [
@@ -826,6 +915,10 @@ test("the documents carry no sales language, no markup and no outside links", ()
     "ICP Account Scorer",
     "Reverse Funnel Calculator",
     "Pipeline Coverage Calculator",
+    "Account Research Brief",
+    "Call Transcript to CRM Notes",
+    "Sales Capacity Planner",
+    "CAC Payback and LTV Calculator",
   ]);
   rows.forEach((line) => assert.match(line, /^\| \[[^\]]+\]\(https:\/\/seankhenry\.com\/tools\/[a-z-]+\) \| [^|]+ \| \[Source\]\(https:\/\/github\.com\/shenrydev\/[A-Za-z-]+\) \|$/, line));
   // No count of the tools or of another tool's features, which goes stale when one is added.
