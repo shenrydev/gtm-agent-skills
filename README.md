@@ -849,7 +849,7 @@ Ranked by lowest score first (not sure counts as 0), then by the impact weight o
 This skill has no script of its own. It teaches the agent to run the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli), which `npx` downloads from GitHub the first time. The CLI itself makes no network calls. A small sample file is included:
 
 ```bash
-npx https://github.com/shenrydev/dedupe-cli/archive/a08d0fd7d38f4923682c84a8ab75ef2058aaea26.tar.gz audit skills/crm-dedupe/sample/accounts.csv
+npx https://github.com/shenrydev/dedupe-cli/archive/aa943d2147d374d5d02f29a95e8b7e674ea6979f.tar.gz audit skills/crm-dedupe/sample/accounts.csv
 ```
 
 ```
