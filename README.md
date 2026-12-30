@@ -664,8 +664,8 @@ node skills/sales-cycle-length/scripts/cycle.js skills/sales-cycle-length/sample
 File: skills/sales-cycle-length/sample/opportunities.csv
 Deals: 43 (37 counted, 2 flagged, 1 left out, 3 not closed)
 Columns used: Stage (outcome), Created Date (created), Close Date (close date), Opportunity Name (name), Segment (group)
-Won means: any value with the word "won" in it, unless "not" or "no" comes before it
-Lost means: any value with the word "lost" in it
+Won means: any value with the word "won" in it, unless "not" or "no" comes before it, or the value "win"
+Lost means: any value with the word "lost" in it, or the value "loss"
 Period: not applied. Deals of every close date are counted.
 Left out: 1 won or lost deal (1 with no created date).
 Days are whole days from the created date to the close date. This describes deals that already closed.

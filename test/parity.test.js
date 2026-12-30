@@ -11,6 +11,7 @@ const path = require("node:path");
 
 const skill = (name, script) => require(path.join(__dirname, "..", "skills", name, "scripts", script));
 const funnel = skill("funnel-conversion", "funnel.js");
+const cycle = skill("sales-cycle-length", "cycle.js");
 
 const namesOf = (columns, key) => columns.find((column) => column.key === key).names;
 
@@ -62,4 +63,52 @@ test("funnel conversion reads the header the server sample uses, and gives the s
     assert.deepEqual(result.stages.map((entry) => entry.reached), [10, 8, 5, 3], header);
     assert.deepEqual(result.stages.map((entry) => entry.rateToNext), [80, 62.5, 60, null], header);
   });
+});
+
+test("sales cycle guesses its columns from the shared lists", () => {
+  assert.deepEqual(namesOf(cycle.COLUMNS, "created"), ["created date", "created", "created at", "create date", "date created", "created on", "open date", "opened"]);
+  assert.deepEqual(namesOf(cycle.COLUMNS, "closeDate"), ["close date", "closed date", "closing date", "closed", "closed at", "date closed", "closed on", "actual close date"]);
+  assert.deepEqual(namesOf(cycle.COLUMNS, "outcome"), ["outcome", "result", "won lost", "win loss", "stage", "stage name", "deal stage", "opportunity stage", "sales stage", "status"]);
+});
+
+// What each value reads as with no list of won or lost values given.
+const OUTCOMES = [
+  ["7 - Closed Won", "won"],
+  ["Deal Won", "won"],
+  ["Won - verbal", "won"],
+  ["CLOSED_WON", "won"],
+  ["ClosedWon", "won"],
+  ["Win", "won"],
+  ["8 - Closed Lost", "lost"],
+  ["Deal Lost", "lost"],
+  ["closed_lost", "lost"],
+  ["Loss", "lost"],
+  ["Closed - Not Won", "lost"],
+  ["No-Won", "lost"],
+  ["unwon", "lost"],
+  ["Won or lost", null],
+  ["Wonderful", null],
+  ["Lostwithiel", null],
+  ["Win back", null],
+  ["won't say", null],
+  ["3 - Proposal", null],
+  ["", null],
+];
+
+// Nine deals with numbered stage names. Both repositories pin the same
+// counts, medians and 90th percentiles for it.
+const CYCLE_FILE =
+  "Deal,Created Date,Close Date,Stage\n" +
+  "A,2026-01-01,2026-01-11,7 - Closed Won\nB,2026-01-01,2026-01-21,7 - Closed Won\nC,2026-01-01,2026-02-10,Deal Won\nD,2026-01-01,2026-01-06,CLOSED_WON\n" +
+  "E,2026-01-01,2026-01-31,8 - Closed Lost\nF,2026-01-01,2026-03-02,Closed - Not Won\nG,2026-01-01,2026-01-15,Loss\n" +
+  "H,2026-01-01,2026-01-08,3 - Proposal\nI,2026-01-01,2026-01-09,Won or lost\n";
+
+test("sales cycle reads won and lost by the shared word rule, and gives the shared worked example", (t) => {
+  OUTCOMES.forEach(([value, outcome]) => assert.equal(cycle.outcomeOf(value, null, null), outcome, value));
+  const result = json(cycle, fileWith(t, CYCLE_FILE));
+  assert.equal(result.notClosed, 2);
+  const numbers = (entry) => [entry.deals, entry.medianDays, entry.p90Days];
+  assert.deepEqual(numbers(result.overall.won), [4, 15, 40]);
+  assert.deepEqual(numbers(result.overall.lost), [3, 30, 60]);
+  assert.deepEqual(numbers(result.overall.all), [7, 20, 60]);
 });
