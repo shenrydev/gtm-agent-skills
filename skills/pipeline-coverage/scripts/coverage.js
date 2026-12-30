@@ -82,11 +82,13 @@ The input file is never changed. Nothing is sent anywhere.
 Exit codes: 0 done, 2 could not run.`;
 
 // Whole header names, best first. A header must equal one of these.
+// The pipeline_coverage tool of the GTM MCP Server guesses the amount, stage,
+// close date and created columns from the same lists.
 const COLUMNS = [
-  { key: "amount", option: "--amount", label: "amount", names: ["amount", "deal amount", "opportunity amount", "deal value", "value", "acv", "arr"] },
+  { key: "amount", option: "--amount", label: "amount", names: ["amount", "deal amount", "opportunity amount", "deal value", "value", "deal size", "acv", "arr", "tcv"] },
   { key: "stage", option: "--stage", label: "stage", names: ["stage", "stage name", "deal stage", "opportunity stage", "sales stage", "pipeline stage"] },
   { key: "closeDate", option: "--close-date", label: "close date", names: ["close date", "expected close date", "closing date", "expected close"] },
-  { key: "created", option: "--created", label: "created", names: ["created date", "created at", "created", "create date", "date created", "created on", "open date"] },
+  { key: "created", option: "--created", label: "created", names: ["created date", "created", "created at", "create date", "date created", "created on", "open date", "opened"] },
   { key: "owner", option: "--owner", label: "owner", names: ["owner", "deal owner", "opportunity owner", "owner name", "sales rep", "rep", "assigned to"] },
   { key: "name", option: "--name", label: "name", names: ["opportunity name", "deal name", "opportunity", "deal", "name"] },
 ];

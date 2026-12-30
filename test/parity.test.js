@@ -12,6 +12,7 @@ const path = require("node:path");
 const skill = (name, script) => require(path.join(__dirname, "..", "skills", name, "scripts", script));
 const funnel = skill("funnel-conversion", "funnel.js");
 const cycle = skill("sales-cycle-length", "cycle.js");
+const coverage = skill("pipeline-coverage", "coverage.js");
 
 const namesOf = (columns, key) => columns.find((column) => column.key === key).names;
 
@@ -111,4 +112,18 @@ test("sales cycle reads won and lost by the shared word rule, and gives the shar
   assert.deepEqual(numbers(result.overall.won), [4, 15, 40]);
   assert.deepEqual(numbers(result.overall.lost), [3, 30, 60]);
   assert.deepEqual(numbers(result.overall.all), [7, 20, 60]);
+});
+
+test("pipeline coverage guesses its columns from the shared lists", (t) => {
+  assert.deepEqual(namesOf(coverage.COLUMNS, "amount"), ["amount", "deal amount", "opportunity amount", "deal value", "value", "deal size", "acv", "arr", "tcv"]);
+  assert.deepEqual(namesOf(coverage.COLUMNS, "stage"), ["stage", "stage name", "deal stage", "opportunity stage", "sales stage", "pipeline stage"]);
+  assert.deepEqual(namesOf(coverage.COLUMNS, "closeDate"), ["close date", "expected close date", "closing date", "expected close"]);
+  assert.deepEqual(namesOf(coverage.COLUMNS, "created"), ["created date", "created", "created at", "create date", "date created", "created on", "open date", "opened"]);
+  // The headers the server already took and this script did not.
+  [["TCV", "Opened"], ["Deal Size", "Opened"]].forEach(([amount, created]) => {
+    const file = fileWith(t, `Deal,Stage,${amount},Close Date,${created}\nA,Proposal,40000,2027-03-20,2027-01-05\nB,Discovery,60000,2027-03-25,2027-01-20\n`);
+    const result = json(coverage, file, "--target", "200000", "--win-rate", "25", "--period-end", "2027-03-31", "--today", "2027-02-15", "--cycle-days", "40");
+    assert.equal(result.columns.amount, amount);
+    assert.equal(result.columns.created, created);
+  });
 });
