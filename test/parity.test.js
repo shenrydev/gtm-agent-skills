@@ -1,0 +1,65 @@
+// Pins what these scripts share with the tools of the GTM MCP Server: the
+// header names each check guesses a column from, the words that mean won,
+// lost and closed, and small worked examples. The same lists and the same
+// numbers are pinned in that repository's test/parity.test.js, so the two
+// give the same answer on the same file.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+
+const skill = (name, script) => require(path.join(__dirname, "..", "skills", name, "scripts", script));
+const funnel = skill("funnel-conversion", "funnel.js");
+
+const namesOf = (columns, key) => columns.find((column) => column.key === key).names;
+
+function fileWith(t, text) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gtm-parity-"));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, "deals.csv");
+  fs.writeFileSync(file, text);
+  return file;
+}
+
+// Runs a script with --json and returns what it printed as an object.
+function json(script, ...argv) {
+  const out = [];
+  const err = [];
+  const code = script.run(argv.concat("--json"), { out: (line) => out.push(line), err: (line) => err.push(line) });
+  assert.equal(code, 0, err.join("\n"));
+  return JSON.parse(out.join("\n"));
+}
+
+test("funnel conversion guesses the stage and lost at columns from the shared lists", () => {
+  assert.deepEqual(namesOf(funnel.COLUMNS, "stage"), ["stage", "stage name", "deal stage", "opportunity stage", "sales stage", "pipeline stage", "status"]);
+  assert.deepEqual(namesOf(funnel.COLUMNS, "lostAt"), [
+    "furthest stage",
+    "furthest stage reached",
+    "stage reached",
+    "stage before lost",
+    "lost at stage",
+    "lost in stage",
+    "lost stage",
+    "stage when lost",
+    "last stage",
+    "last open stage",
+    "stage before close",
+    "previous stage",
+    "prior stage",
+  ]);
+});
+
+// Ten records: three open, three won and four lost, each lost one with the
+// stage it was lost in. Both repositories pin the same counts for it.
+const FUNNEL_ROWS = "1,A,\n2,B,\n3,C,\n4,Closed Won,\n5,Closed Won,\n6,Closed Won,\n7,Closed Lost,A\n8,Closed Lost,B\n9,Closed Lost,B\n10,Closed Lost,C\n";
+
+test("funnel conversion reads the header the server sample uses, and gives the shared worked example", (t) => {
+  ["Furthest Stage", "Stage Before Lost", "Lost In Stage", "Prior Stage"].forEach((header) => {
+    const result = json(funnel, fileWith(t, `Deal,Stage,${header}\n` + FUNNEL_ROWS), "--stages", "A,B,C");
+    assert.equal(result.columns.lostAt, header);
+    assert.equal(result.lostRecords.placedByColumn, 4, header);
+    assert.deepEqual(result.stages.map((entry) => entry.reached), [10, 8, 5, 3], header);
+    assert.deepEqual(result.stages.map((entry) => entry.rateToNext), [80, 62.5, 60, null], header);
+  });
+});
