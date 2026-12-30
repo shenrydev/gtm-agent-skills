@@ -13,6 +13,8 @@ const skill = (name, script) => require(path.join(__dirname, "..", "skills", nam
 const funnel = skill("funnel-conversion", "funnel.js");
 const cycle = skill("sales-cycle-length", "cycle.js");
 const coverage = skill("pipeline-coverage", "coverage.js");
+const pipeline = skill("pipeline-hygiene", "pipeline.js");
+const forecast = skill("forecast-check", "forecast.js");
 
 const namesOf = (columns, key) => columns.find((column) => column.key === key).names;
 
@@ -126,4 +128,32 @@ test("pipeline coverage guesses its columns from the shared lists", (t) => {
     assert.equal(result.columns.amount, amount);
     assert.equal(result.columns.created, created);
   });
+});
+
+// A stage with the whole word closed, won or lost anywhere in it is closed.
+const CLOSED = ["Closed Won", "7 - Closed Won", "8 - Closed Lost", "Deal Won", "Won - verbal", "6. LOST", "closed", "Closed/Lost", " closed - lost ", "won", "Lost"];
+const OPEN = ["Proposal", "3 - Negotiation", "Closing soon", "Closedown review", "Wonder stage", "Disclosed", "Lostwood", "Enclosed", "closed_won", ""];
+
+test("pipeline hygiene, forecast check and pipeline coverage read a closed stage by the same whole word rule", () => {
+  [pipeline, forecast, coverage].forEach((check, index) => {
+    CLOSED.forEach((stage) => assert.equal(check.isClosed(stage, null), true, `${index}: ${stage}`));
+    OPEN.forEach((stage) => assert.equal(check.isClosed(stage, null), false, `${index}: ${stage}`));
+  });
+  // A list from the user replaces the rule in the two scripts that take one.
+  [pipeline, forecast].forEach((check) => {
+    assert.equal(check.isClosed("7 - Closed Won", ["signed"]), false);
+    assert.equal(check.isClosed("Signed", ["signed"]), true);
+  });
+});
+
+// Six deals with numbered stage names: three closed and three open. Both
+// repositories pin the same counts for it.
+const NUMBERED = "Deal,Stage,Amount,Close Date,Last Activity,Next Step,Owner,Forecast Category\nA,7 - Closed Won,100,2026-11-01,2026-11-01,x,Ann,Commit\nB,8 - Closed Lost,100,2026-11-01,2026-11-01,x,Ann,Commit\nC,3 - Proposal,100,2027-01-10,2026-12-10,x,Ann,Commit\nD,4 - Negotiation,100,2027-01-10,2026-12-10,x,Ann,Best Case\nE,2 - Discovery,100,2027-01-10,2026-12-10,x,Ann,Pipeline\nF,Deal Won,100,2026-11-01,2026-11-01,x,Ann,Commit\n";
+
+test("numbered stage names: pipeline hygiene and forecast check leave the closed deals out", (t) => {
+  const file = fileWith(t, NUMBERED);
+  const hygiene = json(pipeline, file, "--today", "2026-12-15");
+  assert.deepEqual([hygiene.deals, hygiene.open, hygiene.closed], [6, 3, 3]);
+  const checked = json(forecast, file, "--today", "2026-12-15");
+  assert.deepEqual([checked.deals, checked.open, checked.closed], [6, 3, 3]);
 });

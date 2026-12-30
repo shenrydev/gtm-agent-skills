@@ -210,7 +210,11 @@ test("closed stages follow the default rule or the list given", (t) => {
   assert.equal(isClosed(" closed - lost ", null), true);
   assert.equal(isClosed("won", null), true);
   assert.equal(isClosed("Closedown review", null), false);
-  assert.equal(isClosed("Won back", null), false);
+  // The whole word decides, wherever it sits, so a numbered or prefixed stage is closed too.
+  assert.equal(isClosed("7 - Closed Won", null), true);
+  assert.equal(isClosed("Deal Lost", null), true);
+  assert.equal(isClosed("Won back", null), true);
+  assert.equal(isClosed("Wonderful", null), false);
   assert.equal(isClosed("", null), false);
   assert.equal(isClosed("Disqualified", ["disqualified"]), true);
   assert.equal(isClosed("Closed Won", ["disqualified"]), false);

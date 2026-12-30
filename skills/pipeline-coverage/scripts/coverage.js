@@ -101,6 +101,9 @@ const NO_STAGE = "(no stage)";
 const NO_OWNER = "(no owner)";
 // A stage with one of these words is a closed deal, not open pipeline.
 const CLOSED_STAGE = /\b(closed|won|lost)\b/i;
+function isClosed(stage) {
+  return CLOSED_STAGE.test(stage.trim());
+}
 // The one win rate at which the "3x" rule of thumb is right.
 const THREE_X_WIN_RATE = 100 / 3;
 
@@ -327,7 +330,7 @@ function analyse(table, options) {
 
   table.rows.forEach((row, index) => {
     const stageName = cell(row, "stage") || NO_STAGE;
-    if (columns.stage !== -1 && CLOSED_STAGE.test(stageName)) return void closedLeftOut++;
+    if (columns.stage !== -1 && isClosed(stageName)) return void closedLeftOut++;
     // A blank amount counts as zero and is flagged. One that cannot be read skips the row.
     const amountText = cell(row, "amount");
     const amount = amountText === "" ? null : readAmount(amountText);
@@ -690,5 +693,5 @@ function body(file, options, session) {
 }
 
 const run = c.runner(SPEC, HELP, body);
-module.exports = { run, analyse, verdict, stageRateList, readAmount, readDay, dayOrder, COLUMNS };
+module.exports = { run, analyse, verdict, stageRateList, readAmount, readDay, dayOrder, isClosed, COLUMNS };
 if (require.main === module) c.main(run);

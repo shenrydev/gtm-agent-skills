@@ -91,7 +91,7 @@ File: skills/pipeline-hygiene/sample/opportunities.csv
 Deals: 18 (15 open, 3 closed)
 Today: 2026-12-15
 Columns used: Opportunity Name (name), Stage (stage), Amount (amount), Close Date (close date), Last Activity (last activity), Next Step (next step), Owner (owner), Stage Changed (stage date)
-Closed stages: any stage that starts with "Closed", or is "Won" or "Lost"
+Closed stages: any stage with the whole word "closed", "won" or "lost" in it, such as "7 - Closed Won"
 
 Open deals with a problem: 8 of 15 (53.3%)
 Amount on those deals: 142,500 of 317,750.5 open
@@ -438,7 +438,7 @@ Deals: 22 (20 open, 2 closed)
 Today: 2026-12-15
 Period ends: 2026-12-31
 Columns used: Forecast Category (forecast category), Opportunity Name (name), Stage (stage), Amount (amount), Close Date (close date), Last Activity (last activity), Next Step (next step), Owner (owner), Probability (probability)
-Closed stages: any stage that starts with "Closed", or is "Won" or "Lost"
+Closed stages: any stage with the whole word "closed", "won" or "lost" in it, such as "7 - Closed Won"
 Categories read as: commit = commit, committed, commitment; best case = best case, bestcase, best, upside; pipeline = pipeline, pipe; omitted = omitted, omit, excluded, not included
 Stage order: Qualification (10), Discovery (25), Proposal (50), Negotiation (75). Worked out from the median of the probability column for each stage.
 Early for a commit deal: Qualification, Discovery. Those are the stages under 50. That limit is a setting, not a standard. Change it with --commit-probability, or give your own order with --stages.

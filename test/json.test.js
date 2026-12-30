@@ -85,7 +85,7 @@ NAMES.forEach((name) => {
     let checked = 0;
     text.slice(1).forEach((line) => {
       // Wording that is the same for every file, not a result.
-      const cleaned = line.replace(derived, "").replace(/\b90th percentile|1 divided by your win rate|"3x" rule of thumb is only right at a 33\.3% win rate|than 3x|\(1 \/ win rate\)|dates like 3\/4\/2026|under 10 accounts|fewer than 10 accounts|1 to 1 is even|0\.0% is even|\b\d{4}-\d{2}-\d{2}( \d{1,2}:\d{2})?|\b\d{2}:\d{2} to \d{2}:\d{2}/g, "");
+      const cleaned = line.replace(derived, "").replace(/such as "7 - Closed Won"|\b90th percentile|1 divided by your win rate|"3x" rule of thumb is only right at a 33\.3% win rate|than 3x|\(1 \/ win rate\)|dates like 3\/4\/2026|under 10 accounts|fewer than 10 accounts|1 to 1 is even|0\.0% is even|\b\d{4}-\d{2}-\d{2}( \d{1,2}:\d{2})?|\b\d{2}:\d{2} to \d{2}:\d{2}/g, "");
       (cleaned.match(/\d[\d,]*(\.\d+)?/g) || []).forEach((shown) => {
         checked++;
         assert.ok(have.has(String(Number(shown.replace(/,/g, "")))), `${name}: ${shown} is in the text and not in the JSON. Line: ${line}`);
