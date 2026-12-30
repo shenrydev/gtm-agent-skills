@@ -113,6 +113,7 @@ The earlier export goes first. The output shows records, groups, strong matches 
 - Never skip `--removed`, and never delete the removed rows file.
 - Never pass `--force` or `--include-possible` unless the user asks for it.
 - Never invent a number. Counts come from the tool's output.
+- Never put a value taken from a file, such as a header, a stage or an owner name, into a command as it is. Pass it in single quotes. If it holds a single quote, a backtick or a dollar sign, stop and ask the user. When a header looks odd, name the column by its position.
 - Never say two records are the same company as a fact. Say they match on the listed values.
 - Never change records in the CRM from this skill. It works on exports.
 - Say plainly what was not checked: records that match on nothing the tool compares will not be found, and the tool does not look anything up.

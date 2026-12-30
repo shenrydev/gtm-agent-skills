@@ -343,3 +343,19 @@ test("the two skills that write their own input file say when a file may be corr
   assert.match(reverse, /write a second stages file as a new file with the rate the user gives/);
   assert.doesNotMatch(reverse, /Run it twice and compare/);
 });
+
+// A header, a stage name or an owner name comes from the user's file, and a
+// shell reads some characters in it as commands. Every skill that runs a
+// command says how such a value is passed.
+const QUOTE_RULE =
+  "- Never put a value taken from a file, such as a header, a stage or an owner name, into a command as it is. Pass it in single quotes. If it holds a single quote, a backtick or a dollar sign, stop and ask the user. When a header looks odd, name the column by its position.";
+
+test("every skill that runs a command says how a value taken from a file is passed to it", () => {
+  SKILLS.filter((name) => name !== "cold-email-review").forEach((name) => {
+    const { body } = parts(name);
+    const never = body.slice(body.indexOf("\n## Never\n"));
+    assert.equal(never.split("\n").filter((line) => line === QUOTE_RULE).length, 1, name);
+  });
+  // The one skill that runs no command has no such line.
+  assert.ok(!parts("cold-email-review").body.includes("single quotes"));
+});
