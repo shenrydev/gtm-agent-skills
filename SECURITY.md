@@ -4,12 +4,12 @@ These skills work on CRM exports, lead lists and campaign links. That is custome
 
 There are two kinds of thing in this repository, and they carry different risks:
 
-- **Scripts.** Thirteen small Node programs. What they can do is fixed by their code, and tests check it.
-- **Instructions.** Fifteen `SKILL.md` files. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
+- **Scripts.** Fifteen small Node programs. What they can do is fixed by their code, and tests check it.
+- **Instructions.** Seventeen `SKILL.md` files. An agent reads them and decides what to do. Nothing can force an agent to follow them, and nothing here can stop an agent from doing more.
 
 ## What the scripts do with your file
 
-- A script reads the one file you name, plus the rubric file for `score.js` and the rules file for `routing.js`. Nothing else.
+- A script reads the one file you name, plus the rubric file for `score.js` and the rules file for `routing.js`. Nothing else. For `capacity.js` and `cac-ltv.js` the one file is a small JSON file of numbers.
 - It never opens a network connection. There is no telemetry, no update check and no login.
 - It never changes a file it reads.
 - It writes a file only when you pass `--out`, and only to the path you give.
@@ -20,8 +20,8 @@ There are two kinds of thing in this repository, and they carry different risks:
 
 ## How to check this yourself
 
-1. Read the source. Each skill with a script has three files in its `scripts` folder: the script itself (`pipeline.js`, `response-times.js`, `score.js`, `utm.js`, `routing.js`, `forecast.js`, `balance.js`, `win-loss.js`, `funnel.js`, `cycle.js`, `reverse-funnel.js`, `coverage.js` or `scorecard.js`) and two shared helpers, `common.js` and `csv.js`. The helpers are the same in every skill. A test fails if the copies differ. The scorecard skill has a fourth file, `questions.js`, which holds its thirty questions as data.
-2. Search them for `require(`. `common.js` loads Node's file system and path modules and `csv.js`. Each script loads `common.js`, and `scorecard.js` also loads `questions.js`. `csv.js` and `questions.js` load nothing. That is all.
+1. Read the source. Each skill with a script has three files in its `scripts` folder: the script itself (`pipeline.js`, `response-times.js`, `score.js`, `utm.js`, `routing.js`, `forecast.js`, `balance.js`, `win-loss.js`, `funnel.js`, `cycle.js`, `reverse-funnel.js`, `coverage.js`, `scorecard.js`, `capacity.js` or `cac-ltv.js`) and two shared helpers, `common.js` and `csv.js`. The helpers are the same in every skill. A test fails if the copies differ. The scorecard skill has a fourth file, `questions.js`, which holds its thirty questions as data. The two calculator skills each have a fourth file that holds their math, `capacity-plan.js` and `ltv-model.js`. Each is the same file, byte for byte, as in the GTM MCP Server, and a test pins its hash.
+2. Search them for `require(`. `common.js` loads Node's file system and path modules and `csv.js`. Each script loads `common.js`. `scorecard.js` also loads `questions.js`, `capacity.js` also loads `capacity-plan.js`, and `cac-ltv.js` also loads `ltv-model.js`. `csv.js`, `questions.js`, `capacity-plan.js` and `ltv-model.js` load nothing. That is all.
 3. Search them for `fs.`. Only `common.js` touches the file system, and it has one function that writes, `saveFile`.
 4. Open `package.json`. It lists no dependencies and no install scripts.
 5. Turn off your internet connection and run a script. It works the same.
@@ -43,6 +43,7 @@ There are two kinds of thing in this repository, and they carry different risks:
 | Odd option names reaching program internals | Options are checked against a fixed list. An unknown option is refused. An option that needs a value refuses a value that is itself an option, so `--out --force` is an error and not a file called `--force`. |
 | A rubric file that does more than score | `score.js` checks the rubric strictly. Only a fixed list of keys is allowed, so `__proto__` and any unknown key are refused. No key can hold a file name. A column name is only ever compared with the headers of your file. The limit is 64 KB. |
 | A rules file that does more than list territories | `routing.js` checks the rules file the same way. Only a fixed list of keys is allowed, no key can hold a file name, and the limit is 64 KB. An owner or territory in it is only ever compared with cells of your file. The rules file counts as a file being read, so `--out` can never replace it. |
+| A plan or numbers file that does more than hold numbers | `capacity.js` and `cac-ltv.js` read a JSON file of at most 64 KB and check it strictly. Only a fixed list of keys is allowed, at the top and in every row, so `__proto__` and any unknown key are refused by name. No key can hold a file name. Every number has a top and a bottom. A name is cut to one short line with control and text-direction characters taken out. The file they save holds months and numbers only, so no text from the input reaches it. A figure too large to write in full is written as "more than" the largest one that is, never in exponent form. |
 | A report that changes with the calendar | The six scripts that use today's date, `pipeline.js`, `routing.js`, `forecast.js`, `win-loss.js`, `reverse-funnel.js` and `coverage.js`, take `--today` and print the date they used. No script reads the clock for anything else. Every sample command in the documents passes a fixed date, and a test reruns them with the clock moved a year on. |
 | A link list used to make requests | `utm.js` never opens a link. It checks that a line starts with `http://` or `https://` and then reads the rest as text. A test fails if the script gains any way to make a request. |
 | Running text as code | The scripts have no `eval`, build no functions from text, and start no other programs. |

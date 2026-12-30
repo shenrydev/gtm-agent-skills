@@ -2,13 +2,13 @@
 
 [![Tests](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml/badge.svg)](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml)
 
-Fifteen skills that teach a coding agent common go-to-market operations jobs.
+Seventeen skills that teach a coding agent common go-to-market operations jobs.
 
 A skill is a folder with a `SKILL.md` file that tells an agent when to do a job and exactly how to do it. Some skills also carry a small script, so the agent runs tested code and reports real numbers, and does not make the arithmetic up.
 
-These work with Claude Code and with other agents that read the `SKILL.md` format. Thirteen of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
+These work with Claude Code and with other agents that read the `SKILL.md` format. Fifteen of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
 
-## The fifteen skills
+## The seventeen skills
 
 | Skill | What it does | Runs |
 |---|---|---|
@@ -25,6 +25,8 @@ These work with Claude Code and with other agents that read the `SKILL.md` forma
 | [reverse-funnel](skills/reverse-funnel) | Works back from a revenue target, your deal size and your stage conversion rates to the count needed at each stage, and the date each must exist by. | `reverse-funnel.js` |
 | [pipeline-coverage](skills/pipeline-coverage) | Says whether your open deals are enough to reach a target: the gap, the coverage you have and the coverage your own win rate calls for, the pipeline that cannot close in time, and the new deals still needed. | `coverage.js` |
 | [gtm-systems-scorecard](skills/gtm-systems-scorecard) | Walks you through thirty questions about your go-to-market systems, scores six areas, ranks the gaps and writes a 90 day plan. | `scorecard.js` |
+| [sales-capacity](skills/sales-capacity) | Works out what your team is expected to book month by month from your own quota, attainment, ramp, attrition and hiring plan, the gap to a target, the hires that close it and the latest month each can start. | `capacity.js` |
+| [cac-payback-ltv](skills/cac-payback-ltv) | Works out CAC, payback and lifetime value from your own numbers, with every definition stated: what is counted in CAC, payback on margin and on revenue, the break-even month, and lifetime value capped, uncapped and discounted. | `cac-ltv.js` |
 | [crm-dedupe](skills/crm-dedupe) | Finds and merges duplicate records with the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli). | the CLI, through `npx` |
 | [cold-email-review](skills/cold-email-review) | Reviews an outbound email against a checklist and returns a rewrite. | nothing, text only |
 
@@ -844,6 +846,156 @@ Ranked by lowest score first (not sure counts as 0), then by the impact weight o
 - `--company` puts a name in the heading. `--out ranked-gaps.csv` saves the ranked gaps, one row each, with your notes.
 - The questions and the scoring rules are those of the [GTM Systems Scorecard](https://github.com/shenrydev/GTM-Systems-Scorecard), a browser tool by the same author. This sample is that tool's example, and a test holds the score to it. It is a self-assessment, not a benchmark.
 
+### sales-capacity
+
+With the skill installed, ask the agent whether your team can hit the number. It asks for your target, quota, attainment, ramp and team, writes them to a small JSON file, shows it to you, and runs the script on it. A made-up plan is included:
+
+```bash
+node skills/sales-capacity/scripts/capacity.js skills/sales-capacity/sample/capacity-plan.json --limit 4
+```
+
+```
+File: skills/sales-capacity/sample/capacity-plan.json
+Answer: Short by $1,067,281. You need 3 more hires starting in Mar 2027 (2.64 before rounding up).
+Plan: Sample plan
+Period: Jan 2027 to Dec 2027 (12 months)
+Bookings target: $6,800,000
+Expected bookings: $5,732,719
+Gap to target: $1,067,281
+One fully ramped rep, in an average month: $55,200 ($900,000 / 12 x 80% x (1 - 8%))
+Ramp: 0%, 25%, 50%, 75%, 100% by month on the team, then 100%
+Seasonality weights, January to December: 0.8, 0.9, 1.1, 0.9, 1, 1.2, 0.8, 0.7, 1.1, 1, 1.1, 1.4
+Attrition: 15% a year, so 1.25% of each group of reps leaves each month. A seat is empty for 2 months, then filled by a rep at the first ramp month.
+Reps on the team: 8 in the first month, 9.73 in the last
+Ramped-equivalent reps, average over the period: 8.59
+Reps expected to leave in the period: 1.52
+Backfills that start in the period: 1.1
+This is arithmetic on the numbers given. It is not a forecast, and it holds no benchmarks. Reps are counted in fractions, and only the hires needed are rounded up to whole people.
+
+Capacity by month
+Month     Reps on the team  Ramped-equivalent reps  Expected bookings  Cumulative bookings  Target left
+Jan 2027                 8                    6.25           $276,000             $276,000   $6,524,000
+Feb 2027               8.9                    6.91           $343,413             $619,413   $6,180,587
+Mar 2027              8.79                     7.8           $473,806           $1,093,219   $5,706,781
+Apr 2027              9.78                    8.19           $406,755           $1,499,974   $5,300,026
+May 2027              9.76                    8.59           $474,358           $1,974,332   $4,825,669
+Jun 2027              9.75                    9.01           $597,089           $2,571,420   $4,228,580
+Jul 2027              9.74                    9.21           $406,898           $2,978,319   $3,821,681
+Aug 2027              9.74                    9.44           $364,654           $3,342,973   $3,457,027
+Sep 2027              9.74                    9.42           $572,280           $3,915,253   $2,884,747
+Oct 2027              9.73                    9.42           $519,712           $4,434,965   $2,365,035
+Nov 2027              9.73                    9.41           $571,256           $5,006,221   $1,793,779
+Dec 2027              9.73                     9.4           $726,498           $5,732,719   $1,067,281
+
+What each group of reps books in the period, with the backfills of its own leavers
+Group                            Reps    Bookings
+Fully ramped today                  5  $3,162,594
+Still ramping, started Nov 2026     2  $1,196,348
+Still ramping, started Dec 2026     1    $560,069
+Planned hire, Feb 2027              1    $459,507
+Planned hire, Apr 2027              1    $354,202
+
+More hires needed: 3 (2.64 before rounding up)
+One new hire who starts in Mar 2027 adds $404,898 by the end of Dec 2027, after ramp, attrition and backfill. $1,067,281 / $404,898 = 2.64, rounded up to 3. A hire who starts after Nov 2027 adds nothing in this period.
+If every new hire starts in  One hire adds  Hires needed
+Mar 2027                          $404,898  3 (2.64 before rounding up)
+Apr 2027                          $354,202  4 (3.01 before rounding up)
+May 2027                          $306,019  4 (3.49 before rounding up)
+Jun 2027                          $256,555  5 (4.16 before rounding up)
+Capped: 6 more start months are not shown.
+Rounding up leaves some room, so not every hire has to start in Mar 2027. Working backwards from the end of the period, these are the latest start months that still close the gap with 3 hires:
+  Hires 1 to 2: Mar 2027
+  Hire 3: May 2027
+```
+
+- The plan file is a JSON object of your own numbers. Only `first_month`, `quota` and `attainment` are needed. `--help` lists every key. A key the script does not know is refused by name.
+- A rep in the first month on the team works at the first percent in `ramp`, then the next, and is fully ramped when the list ends. Each month, the yearly attrition divided by 12 of a group leaves. A seat stays empty for `backfill_months`, then a new rep starts at the first ramp month.
+- "More hires needed" is the gap divided by what one new hire adds by the end of the period, rounded up, with the exact figure beside it. The latest start months work backwards from the end of the period.
+- A gap under half a currency unit counts as on plan.
+- `--out capacity-by-month.csv` saves one row for each month. `--limit` sets how many start months are listed.
+- The math is the same as the [Sales Capacity Planner](https://github.com/shenrydev/sales-capacity-planner), a browser tool by the same author. This sample is that tool's example, and a test holds the numbers to it. It is in one file, `capacity-plan.js`, that is the same file, byte for byte, in the GTM MCP Server. It is arithmetic on your own numbers, not a forecast, and it holds no benchmarks.
+
+### cac-payback-ltv
+
+With the skill installed, ask the agent for your CAC, payback or lifetime value. It asks for your spend lines, new customers, revenue from one account, gross margin and churn, writes them to a small JSON file, shows it to you, and runs the script on it. Made-up numbers are included:
+
+```bash
+node skills/cac-payback-ltv/scripts/cac-ltv.js skills/cac-payback-ltv/sample/unit-economics.json --limit 14
+```
+
+```
+File: skills/cac-payback-ltv/sample/unit-economics.json
+Answer: CAC $4,500. Paid back in 11.3 months on gross margin. Lifetime value $12,111, 2.7x CAC.
+Name: Sample numbers
+CAC: $4,500 ($540,000 / 120 customers)
+Spend counted in CAC: 4 of 5 lines, $540,000 of $600,000. Left out: Brand and events ($60,000). With every line counted, CAC would be $5,000.
+Revenue from one account: $500 a month. Gross margin: 80%. Margin from one account each month: $400.
+Churn: 24% a year, which is 2.26% a month, converted by compounding.
+Expansion: 5% a year, which is 0.41% a month.
+Discount rate: 10% a year, which is 0.8% a month.
+Cap on lifetime: 60 months.
+Expected lifetime: 33 months inside the cap (44.2 months with no cap)
+This is arithmetic on the numbers given. It holds no benchmarks and no targets, and it does not say what a good figure is. Churn here is logo churn, the share of customers who leave, and lifetime value is counted on gross margin, not on revenue.
+
+Spend lines
+Line                  Amount  In CAC
+Paid media          $180,000  Counted
+Sales team pay      $240,000  Counted
+Marketing team pay   $96,000  Counted
+Tools and software   $24,000  Counted
+Brand and events     $60,000  Left out
+
+Payback, three ways
+Measure                        Value        How it is counted
+Gross margin payback           11.3 months  CAC / (revenue from one account each month x gross margin). It ignores churn.
+Simple revenue payback         9 months     CAC / revenue from one account each month. It ignores margin, so it is never the longer one.
+Break-even month on the curve  Month 13     The first month where one customer's added up margin reaches CAC, with churn and expansion counted.
+
+Lifetime value, each way
+Variant                                               LTV  LTV to CAC  Headline
+Not capped, not discounted                        $21,473        4.8x
+Capped at 60 months                               $14,524        3.2x
+Capped at 60 months and discounted at 10% a year  $12,111        2.7x  Yes
+
+The curve: the margin one customer has brought in by the end of each month, with churn and expansion counted and no discount
+Month  Margin in the month  Added up  CAC earned back
+    1                 $400      $400  No
+    2              $392.55   $792.55  No
+    3              $385.24    $1,178  No
+    4              $378.06    $1,556  No
+    5              $371.02    $1,927  No
+    6              $364.11    $2,291  No
+    7              $357.32    $2,648  No
+    8              $350.67    $2,999  No
+    9              $344.13    $3,343  No
+   10              $337.72    $3,681  No
+   11              $331.43    $4,012  No
+   12              $325.26    $4,338  No
+   13              $319.20    $4,657  Yes
+   14              $313.25    $4,970  Yes
+Capped: 46 more months are not shown.
+
+The arithmetic
+  CAC = $540,000 / 120 customers = $4,500
+  Margin from one account each month = $500 x 80% = $400
+  Gross margin payback = $4,500 / $400 = 11.3 months
+  Simple revenue payback = $4,500 / $500 = 9 months
+  Monthly churn = 1 - (1 - 24%)^(1/12) = 2.26%. Dividing by 12 would give 2%, which is not the same thing.
+  Expected lifetime with no cap = 1 / 2.26% = 44.2 months
+  Expected lifetime inside the cap = the share of customers still there in each of the first 60 months, added up = 33 months
+  Monthly expansion = (1 + 5%)^(1/12) - 1 = 0.41%
+  Monthly discount rate = (1 + 10%)^(1/12) - 1 = 0.8%
+  Lifetime value with no cap = $400 / (1 - (1 - 2.26%) x (1 + 0.41%)) = $21,473
+```
+
+- The numbers file is a JSON object. `spend`, `customers`, `revenue`, `margin` and `churn` are needed. `--help` lists every key. A key the script does not know is refused by name.
+- A spend line with `"in_cac": false` is left out of CAC and shown, with what CAC would be if every line were counted.
+- Gross margin payback ignores churn. Simple revenue payback ignores margin. The break-even month counts churn and expansion month by month, so it can be later than both.
+- A yearly churn rate is converted to a monthly one by compounding. The arithmetic shows it beside the figure that dividing by 12 would give.
+- The headline lifetime value uses every input you gave: discounted when there is a discount rate, else capped when there is a cap, else uncapped. A sum with no end is reported as "No finite figure", with the reason.
+- `--out margin-curve.csv` saves every month of the curve. `--limit` sets how many months are listed.
+- The math is the same as the [CAC Payback and LTV Calculator](https://github.com/shenrydev/cac-payback-ltv-calculator), a browser tool by the same author. This sample is that tool's example, and a test holds the numbers to it. It is in one file, `ltv-model.js`, that is the same file, byte for byte, in the GTM MCP Server. It holds no benchmarks and no targets, and it does not say what a good figure is.
+
 ### crm-dedupe
 
 This skill has no script of its own. It teaches the agent to run the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli), which `npx` downloads from GitHub the first time. The CLI itself makes no network calls. A small sample file is included:
@@ -887,13 +1039,13 @@ The agent answers under four headings: what works, what to change, a rewritten v
 
 ## Use the scripts without an agent
 
-The thirteen scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
+The fifteen scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
 
 ```bash
 node skills/pipeline-hygiene/scripts/pipeline.js --help
 ```
 
-Every script takes one input file and has the same core options:
+Every script takes one input file and has the same core options. For `capacity.js` and `cac-ltv.js` the file is a small JSON file of your own numbers:
 
 | Option | What it does |
 |---|---|
@@ -963,7 +1115,7 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 ## Limits
 
 - The scripts read CSV files, comma, semicolon, tab or pipe separated, saved as UTF-8. They do not read .xlsx. `utm.js` also reads a plain text file of links.
-- Files up to 50 MB and 500,000 rows. A larger file is refused, not read in part.
+- Files up to 50 MB and 500,000 rows. A larger file is refused, not read in part. `capacity.js` and `cac-ltv.js` read a JSON file of numbers up to 64 KB.
 - They read exports. They do not connect to your CRM and cannot change it.
 - Blank rows are skipped. Row numbers count the rows that are not blank, with the header as row 1, so they match your spreadsheet when it has no blank rows.
 - Dates are read in two forms: `2026-03-09` and `3/9/2026`, each with an optional time. Other forms, such as "March 9", a two-digit year or a spreadsheet day count, are counted as unreadable and left out. `3/4/2026` is read month first unless you pass `--day-first`. `coverage.js` reads more forms and works the order out from the file. See its section above.
@@ -980,6 +1132,8 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 - `cycle.js` counts days between the created date and the close date as the records hold them. A created date reset by an import, or a deal opened late in the CRM, makes a cycle look shorter than it was. A past cycle length is not a forecast.
 - `reverse-funnel.js` is arithmetic on the rates you give. It treats every deal as the average size, every stage as taking its average days and every rate as fixed. It knows nothing about pipeline you already have. A funnel has 2 to 8 stages.
 - `coverage.js` assumes the future closes like the past. One win rate and one cycle length stand in for every deal, a row is left out as closed by its stage name alone, and the owner table does not know what each owner has already closed.
+- `capacity.js` is arithmetic on the numbers you give. It counts reps in fractions, spreads attrition evenly over the year, books a rep's deals in the month the capacity exists, and knows nothing about pipeline, territories or the time it takes to recruit. It is not a forecast.
+- `cac-ltv.js` works on averages for one period. Churn is logo churn and stays the same every month, as does expansion. It does not split by segment or cohort, and it does not say what a good figure is.
 - `scorecard.js` scores the answers it is given. It cannot check that an answer is true, it has no data about any other company, and its ranking uses fixed weights that may not match your priorities.
 - `forecast.js` checks whether a record supports its forecast category. It is not a forecast. A tidy record can still be a deal that does not close.
 - `utm.js` does not check that a link loads, where it leads, or what your reporting tool does with a value. It flags placeholder values in curly braces as unusual characters.
@@ -992,7 +1146,7 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 node --test
 ```
 
-There is no build step and nothing to install. The shared helpers `csv.js` and `common.js` are copied into each skill that has a script, so each folder works alone. A test fails if the copies differ. The scorecard skill also carries `questions.js`, a file of its thirty questions that holds data and loads nothing.
+There is no build step and nothing to install. The shared helpers `csv.js` and `common.js` are copied into each skill that has a script, so each folder works alone. A test fails if the copies differ. The scorecard skill also carries `questions.js`, a file of its thirty questions that holds data and loads nothing. The two calculator skills each carry their math in one file that loads nothing, `capacity-plan.js` and `ltv-model.js`. Each is the same file as in the GTM MCP Server, and a test pins its hash.
 
 ## More free GTM tools
 
@@ -1012,6 +1166,10 @@ This is one of a series of open source tools. Each one is free, has no signup, a
 | [ICP Account Scorer](https://seankhenry.com/tools/icp-account-scorer) | Scores every account in a CSV from 0 to 100 against your ideal customer profile, with a tier and the reasons. Runs in the browser. | [Source](https://github.com/shenrydev/ICP-account-scorer) |
 | [Reverse Funnel Calculator](https://seankhenry.com/tools/reverse-funnel-calculator) | Works back from a revenue target to the deals, meetings and leads it takes, and the date each must exist by. Runs in the browser. | [Source](https://github.com/shenrydev/reverse-funnel-calculator) |
 | [Pipeline Coverage Calculator](https://seankhenry.com/tools/pipeline-coverage-calculator) | Whether you have enough pipeline to hit the number, and how much more you need if you do not. Runs in the browser. | [Source](https://github.com/shenrydev/pipeline-coverage-calculator) |
+| [Account Research Brief](https://seankhenry.com/tools/account-research-brief) | Paste what you already have about one account and get a one-page brief with fixed sections, every signal quoted from your own text. Runs in the browser. | [Source](https://github.com/shenrydev/account-research-brief) |
+| [Call Transcript to CRM Notes](https://seankhenry.com/tools/call-transcript-to-crm-notes) | Paste one sales call transcript and get CRM-ready notes with fixed sections, every next step quoted from the transcript. Runs in the browser. | [Source](https://github.com/shenrydev/call-transcript-to-crm-notes) |
+| [Sales Capacity Planner](https://seankhenry.com/tools/sales-capacity-planner) | How many reps you need, hired by when, to hit the number, from your own quota, ramp, attrition and hiring plan. Runs in the browser. | [Source](https://github.com/shenrydev/sales-capacity-planner) |
+| [CAC Payback and LTV Calculator](https://seankhenry.com/tools/cac-payback-ltv-calculator) | What a customer costs to win, how long it takes to earn that back, and what a customer is worth, with the definition used shown. Runs in the browser. | [Source](https://github.com/shenrydev/cac-payback-ltv-calculator) |
 
 Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
 

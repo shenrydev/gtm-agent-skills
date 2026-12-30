@@ -2,6 +2,35 @@
 
 Changes to this project, newest first. Versions before 0.5.0 are in the commit history.
 
+## 0.6.0 (2026-12-30)
+
+Seventeen skills, up from fifteen. Fifteen of them run a script. This version also has fixes from a code review, and some of them change results.
+
+### Added
+
+- **sales-capacity.** Works out what a sales team is expected to book in a period from your own quota, attainment, ramp, non-selling time, seasonality, attrition and planned hires: capacity month by month, the gap to a target, how many more hires close it, rounded up with the exact figure, and the latest month each can start. The script is `capacity.js`. It reads a small JSON file of numbers and holds no benchmarks.
+- **cac-payback-ltv.** Works out customer acquisition cost, payback and lifetime value from your own spend, new customers, revenue from one account, gross margin and churn, with every definition stated: which spend lines are counted, gross margin payback beside simple revenue payback, the break-even month on the curve, expected lifetime, lifetime value capped, uncapped and discounted with the headline marked, and LTV to CAC. The script is `cac-ltv.js`. It reads a small JSON file of numbers and holds no benchmarks or targets.
+- The two use the math of the Sales Capacity Planner and the CAC Payback and LTV Calculator. Each keeps its math in one file, `capacity-plan.js` and `ltv-model.js`, which is the same file, byte for byte, in the GTM MCP Server. A test in each repository pins the hash of both files and the same worked examples. They differ from the browser tools in two ways, on purpose: a gap to target under half a currency unit counts as on plan, and a discounted lifetime value with no cap is given whenever each discounted month is worth less than the one before.
+- Every skill that runs a command now says how to pass a value taken from a file: in single quotes, and stop and ask the user when it holds a single quote, a backtick or a dollar sign.
+
+### Changed, with results that differ from 0.5.0
+
+Check any saved numbers against a new run.
+
+- `pipeline.js` and `forecast.js` now treat a stage as closed when it has the whole word closed, won or lost anywhere in it, in any letter case. Before, the stage had to start with one of those words. So a numbered or prefixed stage name, such as "7 - Closed Won", "Stage 6: Lost" or "Deal Won", is now closed and left out of the open deals, where it used to be counted as open. A stage such as "Won back" is now closed too. `coverage.js` already worked this way, so the three scripts now agree. Pass `--closed` when an open stage has one of those words in its name.
+- `cycle.js` still reads won and lost from whole words, and now also takes "closed_won" and "closed_lost" written with an underscore, and the values "win" and "loss". A list given with `--won` or `--lost` is now matched without regard to letter case or punctuation, so "Closed-Won" in the list matches "closed won" in the file. The report states the rule in its `Won means` and `Lost means` lines.
+- `cycle.js`, `funnel.js` and `coverage.js` guess their columns from the same header lists as the GTM MCP Server. `cycle.js` now takes a column headed "Opened" or "Open Date" as the created date and "Outcome" as the result. `funnel.js` takes "Pipeline Stage" as the stage, and more names for the furthest stage a lost record reached. `coverage.js` takes "Deal Size" and "TCV" as the amount and "Opened" as the created date. A test in each repository pins the lists.
+- A file with the same header more than once: the first keeps its name and each repeat gets a number that no other header in the file has. "A, A, A (2)" used to come out as two columns called "A (2)". It is now "A, A (3), A (2)".
+- The crm-dedupe skill fetches Dedupe CLI 0.7.0 at its pinned commit, `aa943d2147d374d5d02f29a95e8b7e674ea6979f`. It was 0.6.0. The sample output in the README is the same.
+- The table of other tools in the README lists every tool in the series.
+
+### Security
+
+- The guard tests cover the two new scripts: no network, no shell, no code built from text, no write outside `--out`, hostile names and oversized input.
+- `capacity-plan.js` and `ltv-model.js` are files of math that load nothing. Only `capacity.js` and `cac-ltv.js` load them. The guard tests were widened to allow exactly those two files beside `questions.js`.
+- The two new scripts read a JSON file, not a table, so three guard tests treat them on their own: their size limit is 64 KB where the others have 50 MB and 500,000 rows, and the file they save holds months and numbers only, so the formula test checks that no text from the input reaches it. Their keys are checked against a fixed list, at the top and in every row, so `__proto__` and any unknown key are refused by name.
+- The `sales-capacity` and `cac-payback-ltv` skills, where the agent writes the input file itself, carry the same rule as the other two such skills: never edit a file the user gave, and correct a file written for the skill only after the user agrees.
+
 ## 0.5.0 (2026-12-29)
 
 Fifteen skills, up from twelve. Thirteen of them run a script.
