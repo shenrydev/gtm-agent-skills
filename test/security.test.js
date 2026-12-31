@@ -24,13 +24,24 @@ const SKILLS = {
   "gtm-systems-scorecard": { script: "scorecard.js", sample: "answers.csv", extra: [] },
   "sales-capacity": { script: "capacity.js", sample: "capacity-plan.json", extra: [] },
   "cac-payback-ltv": { script: "cac-ltv.js", sample: "unit-economics.json", extra: [] },
+  "sales-commission": { script: "commission.js", sample: "deals.csv", extra: ["--plan", path.join(root, "skills", "sales-commission", "sample", "plan.json")] },
+  "snapshot-diff": { script: "diff.js", sample: "after.csv", extra: ["--before", path.join(root, "skills", "snapshot-diff", "sample", "before.csv")] },
+  "renewal-calendar": { script: "renewals.js", sample: "renewals.csv", extra: ["--today", "2027-02-15", "--notice-days", "60"] },
 };
 // The two calculators read a small JSON file of numbers, not a table. Their
 // limit is 64 KB, and no text from the file reaches the file they save.
 const NUMBERS_ONLY = ["sales-capacity", "cac-payback-ltv"];
 // A file that one script loads beside the two helpers. It loads nothing itself:
-// the scorecard's questions, and the math of each of the two calculators.
-const DATA = { "gtm-systems-scorecard": "questions.js", "sales-capacity": "capacity-plan.js", "cac-payback-ltv": "ltv-model.js" };
+// the scorecard's questions, the math of each of the two calculators, and the
+// math or logic of the commission, snapshot diff and renewal scripts.
+const DATA = {
+  "gtm-systems-scorecard": "questions.js",
+  "sales-capacity": "capacity-plan.js",
+  "cac-payback-ltv": "ltv-model.js",
+  "sales-commission": "commission-plan.js",
+  "snapshot-diff": "export-diff.js",
+  "renewal-calendar": "renewal-calendar.js",
+};
 const NAMES = Object.keys(SKILLS);
 const sources = NAMES.flatMap((name) => ["csv.js", "common.js", SKILLS[name].script].concat(DATA[name] || []).map((file) => `skills/${name}/scripts/${file}`));
 const CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/;
@@ -66,7 +77,7 @@ function allFiles(dir, list) {
 test("there are no dependencies, no install scripts and no lock file", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(pkg.name, "gtm-agent-skills");
-  assert.equal(pkg.version, "0.6.0");
+  assert.equal(pkg.version, "0.7.0");
   assert.equal(pkg.private, false);
   assert.equal(pkg.license, "MIT");
   assert.equal(pkg.dependencies, undefined);
@@ -80,13 +91,13 @@ test("there are no dependencies, no install scripts and no lock file", () => {
   ["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "node_modules"].forEach((name) => assert.equal(fs.existsSync(path.join(root, name)), false, name));
 });
 
-test("the scripts are exactly the forty-eight files the security document lists", () => {
+test("the scripts are exactly the sixty files the security document lists", () => {
   const found = allFiles(path.join(root, "skills"), [])
     .filter((file) => /\.(c|m)?js$/.test(file))
     .map((file) => path.relative(root, file).split(path.sep).join("/"))
     .sort();
   assert.deepEqual(found, sources.slice().sort());
-  assert.equal(found.length, 48);
+  assert.equal(found.length, 60);
   const security = read("SECURITY.md");
   NAMES.forEach((name) => assert.ok(security.includes("`" + SKILLS[name].script + "`"), `SECURITY.md does not list ${SKILLS[name].script}`));
   assert.ok(security.includes("`common.js`") && security.includes("`csv.js`"));
@@ -345,6 +356,27 @@ const HOSTILE = {
     `crm-duplicates,3,again\u2069`,
   ].join("\n"),
   "sales-capacity": JSON.stringify({ name: `Pl${ESC}[2Jan${ESC}]0;owned\u0007 A\u202e\u009b31m\u2066`, first_month: "2027-01", target: 500000, quota: 600000, attainment: 80, ramped_reps: 1, ramp: [0, 50] }),
+  "sales-commission": [
+    `Re${ESC}[31mp,Amo${ESC}unt,De${ESC}]0;owned\u0007al`,
+    `Eve${ESC}[5m\u202e,1000,Bad${ESC}[2J${ESC}[31m deal`,
+    `Mal\u2069lory\u2066,-250.5,Worse\u009b31m deal`,
+    `Tr${ESC}ent,x${ESC}[0m,\u0007`,
+    `No${ESC}[31mbody\u202e,40,Odd deal`,
+  ].join("\n"),
+  "snapshot-diff": [
+    `I${ESC}[31mD,Na${ESC}me,Sta${ESC}]0;owned\u0007ge`,
+    `A${ESC}[2J1\u202e,Bad${ESC}[31m account,Open\u2066`,
+    `B\u009b31m2,Worse${ESC}[5m account\u2069,Wo${ESC}n`,
+    `C3,Fine account,${ESC}[0m\u0007`,
+    `,No${ESC} id,x`,
+  ].join("\n"),
+  "renewal-calendar": [
+    `Acc${ESC}[31mount,Rene${ESC}wal,Amo${ESC}]0;owned\u0007unt`,
+    `Bad${ESC}[2J${ESC}[31m account\u202e,2027-03-01,100`,
+    `Worse\u009b31m account\u2066,2027-${ESC}[31m04-01,x${ESC}[0m`,
+    `Late\u2069 account,2027-01-01,5`,
+    `Odd account,\u0007,${ESC}[31m`,
+  ].join("\n"),
   "cac-payback-ltv": JSON.stringify({
     name: `Nu${ESC}[2Jmbers${ESC}]0;owned\u0007\u202e\u009b31m`,
     spend: [{ name: `Paid${ESC}[31m media\u202e`, amount: 1000 }, { name: `Bra${ESC}]0;owned\u0007nd\u2066\u009b`, amount: 500, in_cac: false }],
@@ -385,6 +417,17 @@ NAMES.forEach((name) => {
     const coverageBase = ["--target", "1000", "--win-rate", "25", "--period-end", "2027-03-31"];
     if (name === "pipeline-coverage") extra = coverageBase.concat(["--today", "2027-02-15", "--cycle-days", "40", "--name", "1", "--stage", "2", "--amount", "3", "--close-date", "4", "--created", "5", "--owner", "6", "--stage-rates", `Prop${ESC}osal\u202e=40,No${ESC}pe=5`]);
     if (name === "gtm-systems-scorecard") extra = ["--question", "1", "--answer", "2", "--notes", "3", "--company", `Ac${ESC}[2Jme\u202e\u009b`];
+    if (name === "sales-commission") {
+      const plan = path.join(dir, process.platform === "win32" ? "plan.json" : `plan${ESC}[31m.json`);
+      fs.writeFileSync(plan, JSON.stringify({ name: `Pl${ESC}[2Jan\u009b\u202e`, base_rate: 10, reps: [{ name: `Eve${ESC}[5m\u202e`, quota: 1000 }, { name: `Mal\u2069lory\u2066`, quota: 500, draw: 20 }] }));
+      extra = ["--plan", plan, "--rep", "1", "--amount", "2", "--deal", "3"];
+    }
+    if (name === "snapshot-diff") {
+      const older = path.join(dir, process.platform === "win32" ? "older.csv" : `older${ESC}[31m.csv`);
+      fs.writeFileSync(older, [`I${ESC}[31mD,Na${ESC}me,Sta${ESC}]0;owned\u0007ge`, `A${ESC}[2J1\u202e,Was${ESC}[31m\u202e,Open\u2066`, `Z${ESC}9,Gone${ESC}[5m\u2069,x`, `C3,Fine account,Old${ESC}`].join("\n"));
+      extra = ["--before", older, "--id", "1", "--before-id", "1"];
+    }
+    if (name === "renewal-calendar") extra = ["--today", "2027-02-15", "--notice-days", "60", "--account", "1", "--renewal", "2", "--amount", "3"];
     const out = path.join(dir, "out.csv");
     const runs = [[input, ...extra], [input, ...extra, "--limit", "50", "--out", out], [input, ...extra, "--json"]];
     runs.forEach((argv, index) => {
@@ -406,6 +449,15 @@ NAMES.forEach((name) => {
     if (name === "pipeline-hygiene") mistakes.push([input, "--owner", `no${ESC}[31mpe`], [input, "--closed", `x${ESC}[31m`, "--stage", "none"]);
     if (name === "speed-to-lead-audit") mistakes.push([input, "--by", `no${ESC}[31mpe`], [input, "--created", "1", "--responded", "1", "--business-hours", `9${ESC}-17`]);
     if (name === "utm-audit") mistakes.push([input, "--column", `no${ESC}[31mpe`]);
+    if (name === "sales-commission") {
+      const bad = path.join(dir, "bad.json");
+      fs.writeFileSync(bad, JSON.stringify({ [`ke${ESC}[31my\u202e`]: 1, reps: [] }));
+      const twice = path.join(dir, "twice.json");
+      fs.writeFileSync(twice, JSON.stringify({ base_rate: 5, reps: [{ name: `Eve${ESC}[31m\u202e`, quota: 1 }, { name: `eve${ESC}[31m\u202e`, quota: 1 }] }));
+      mistakes.push([input, "--plan", bad], [input, "--plan", twice], [input, "--plan", input], [input, ...extra.slice(0, 2), "--rep", `no${ESC}[31mpe`], [input, ...extra.slice(0, 2), "--rep", "1", "--amount", "1"], [input]);
+    }
+    if (name === "snapshot-diff") mistakes.push([input, ...extra.slice(0, 2), "--id", `no${ESC}[31mpe`], [input, ...extra, "--ignore", `no${ESC}[31mpe\u202e`], [input, ...extra, "--ignore", "1"], [input, "--before", path.join(dir, `gone${ESC}[31m.csv`)], [input]);
+    if (name === "renewal-calendar") mistakes.push([input, "--today", `2027${ESC}[31m`], [input, "--today", "2027-02-30", "--renewal", "2"], [input, ...extra, "--months", `9${ESC}`], [input, ...extra, "--notice-days", `9${ESC}`], [input, "--today", "2027-02-15", "--renewal", `no${ESC}[31mpe`], [input, "--today", "2027-02-15", "--renewal", "2", "--amount", "2"]);
     if (name === "lead-routing-audit") {
       const bad = path.join(dir, "bad.json");
       fs.writeFileSync(bad, JSON.stringify({ [`ke${ESC}[31my\u202e`]: 1, owners: [] }));
@@ -569,12 +621,21 @@ test("formula cells are made safe in every saved file, and plain numbers and pho
     "pipeline-coverage": "Deal,Stage,Amount,Close Date,Owner,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},${quote(value)},10,2027-03-01,${quote(value)},${quote(value)}`).join("\n") + "\n",
     // Every answer is 0, so every row is a gap and is saved with its note.
     "gtm-systems-scorecard": "Question ID,Answer,Notes\n" + FORMULAS.concat(keep).map((value, index) => `${SCORECARD_IDS[index]},0,${quote(value)}`).join("\n") + "\n",
+    "sales-commission": "Rep,Amount,Deal,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},100,${quote(value)},${quote(value)}`).join("\n") + "\n",
+    "snapshot-diff": "ID,Name,Notes\n" + FORMULAS.concat(keep).map((value, index) => `R${index},${quote(value)},${quote(value)}`).join("\n") + `\n${quote("=NEW()")},x,y\n`,
+    "renewal-calendar": "Account,Renewal Date,Amount,Notes\n" + FORMULAS.concat(keep).map((value) => `${quote(value)},2027-03-01,10,${quote(value)}`).join("\n") + "\n",
   };
   NAMES.filter((name) => !NUMBERS_ONLY.includes(name)).forEach((name) => {
     const input = path.join(dir, name + ".csv");
     fs.writeFileSync(input, inputs[name]);
     const out = path.join(dir, name + "-out.csv");
     let extra = SKILLS[name].extra;
+    if (name === "snapshot-diff") {
+      // The older export holds plain text where the newer one holds formulas, and one record with a formula as its ID.
+      const older = path.join(dir, "older.csv");
+      fs.writeFileSync(older, "ID,Name,Notes\n" + FORMULAS.concat(keep).map((value, index) => `R${index},was,was`).join("\n") + `\n${quote("@OLD()")},x,y\n`);
+      extra = ["--before", older];
+    }
     if (name === "icp-scoring") {
       const rubric = path.join(dir, "rubric.json");
       fs.writeFileSync(rubric, JSON.stringify({ rules: [{ label: "=cmd", column: "Industry", test: "is_filled", points: 5 }, { label: "-penalty", column: "Industry", test: "is_filled", points: -9 }], tiers: [{ name: "=A", min: 0 }, { name: "@none", min: -100 }] }));
@@ -688,7 +749,14 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
     "reverse-funnel": `__proto__,constructor,toString\n${big},25,5\nconstructor,50,${big}\n__proto__,40,2\nhasOwnProperty,,\n`,
     "pipeline-coverage": `__proto__,constructor,Amount,Stage,Owner,Close Date,toString\n${big},1,10,__proto__,__proto__,2027-03-01,2\nsmall,1,20,constructor,constructor,2027-03-01,2\nx,1,30,${big},hasOwnProperty,2027-05-01,3\ny,1,5,toString,${big},,1\n`,
     "gtm-systems-scorecard": `__proto__,constructor,toString\ncrm-duplicates,0,${big}\n__proto__,1,x\nconstructor,2,y\ncrm-ownership,${big},z\nai-undo,n,toString\n`,
+    "sales-commission": `__proto__,constructor,Amount,toString\n${big},1,10,2\n__proto__,1,20,x\nconstructor,2,5,${big}\nhasOwnProperty,3,${big},y\n`,
+    "snapshot-diff": `__proto__,constructor,toString\n__proto__,${big},1\nconstructor,x,2\nhasOwnProperty,y,${big}\n${big},z,3\n`,
+    "renewal-calendar": `__proto__,constructor,toString\n${big},2027-03-01,10\n__proto__,2027-04-01,${big}\nconstructor,${big},5\nhasOwnProperty,2027-03-09,7\n`,
   };
+  const plan = path.join(dir, "plan.json");
+  fs.writeFileSync(plan, JSON.stringify({ base_rate: 10, reps: [{ name: "__proto__", quota: 100 }, { name: "constructor", quota: 100 }, { name: "toString", quota: 100 }] }));
+  const older = path.join(dir, "older.csv");
+  fs.writeFileSync(older, "__proto__,constructor,toString\n__proto__,old,1\nconstructor,x,3\nvalueOf,z,1\n");
   const rules = path.join(dir, "rules.json");
   fs.writeFileSync(rules, JSON.stringify({ owners: [{ owner: "__proto__", territories: ["constructor", "toString"] }, { owner: "constructor", territories: ["__proto__"] }, { owner: "hasOwnProperty", territories: ["valueOf"] }] }));
   const rubric = path.join(dir, "rubric.json");
@@ -731,6 +799,18 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
       ["--question", "1", "--answer", "2", "--notes", "3"],
       ["--question", "__proto__", "--answer", "constructor", "--notes", "toString", "--company", "__proto__"],
     ],
+    "sales-commission": [
+      ["--plan", plan, "--rep", "__proto__"],
+      ["--plan", plan, "--rep", "__proto__", "--amount", "Amount", "--deal", "toString", "--split", "constructor"],
+    ],
+    "snapshot-diff": [
+      ["--before", older, "--id", "__proto__"],
+      ["--before", older, "--id", "__proto__", "--before-id", "__proto__", "--ignore", "toString"],
+    ],
+    "renewal-calendar": [
+      ["--today", "2027-02-15", "--account", "__proto__", "--renewal", "constructor", "--amount", "toString"],
+      ["--today", "2027-02-15", "--account", "__proto__", "--renewal", "constructor", "--amount", "toString", "--notice-days", "30", "--months", "3"],
+    ],
   };
   NAMES.filter((name) => !NUMBERS_ONLY.includes(name)).forEach((name) => {
     const input = path.join(dir, name + ".csv");
@@ -746,6 +826,16 @@ test("hostile inputs do not break a script: a 1 MB cell and headers named after 
       assert.equal(typeof parsed, "object");
     });
   });
+  const paid = JSON.parse(runSkill("sales-commission", path.join(dir, "sales-commission.csv"), ...options["sales-commission"][0], "--json").out);
+  assert.deepEqual(paid.reps.map((rep) => [rep.rep, rep.bookings, rep.payout]), [["__proto__", 20, 2], ["constructor", 5, 0.5], ["toString", 0, 0]]);
+  assert.deepEqual(paid.notInThePlan.names, ["x".repeat(40)]);
+  assert.equal(paid.dealRows.leftOut, 1);
+  const differences = JSON.parse(runSkill("snapshot-diff", path.join(dir, "snapshot-diff.csv"), ...options["snapshot-diff"][0], "--json").out);
+  assert.deepEqual(differences.changed.list.map((entry) => entry.id), ["__proto__", "constructor"]);
+  assert.deepEqual(differences.removed.list.map((entry) => entry.id), ["valueOf"]);
+  assert.equal(differences.added.records, 2);
+  const renewing = JSON.parse(runSkill("renewal-calendar", path.join(dir, "renewal-calendar.csv"), ...options["renewal-calendar"][0], "--json").out);
+  assert.deepEqual([renewing.inTheWindow.rows, renewing.inTheWindow.amount, renewing.couldNotReadTheRenewalDate.rows], [3, 17, 1]);
   assert.equal({}.polluted, undefined);
   assert.equal(Object.prototype.owner, undefined);
   assert.deepEqual(Object.keys(Object.prototype), []);
@@ -863,7 +953,7 @@ test("the link checker treats links as text and has no way to open one", () => {
 
 test("the sample files use only reserved example domains and 555-01 phone numbers", () => {
   const samples = allFiles(path.join(root, "skills"), []).filter((file) => file.split(path.sep).includes("sample"));
-  assert.equal(samples.length, 20);
+  assert.equal(samples.length, 25);
   samples.forEach((file) => {
     const text = fs.readFileSync(file, "utf8");
     (text.match(/[a-z0-9.-]+\.[a-z]{2,}\b/gi) || [])

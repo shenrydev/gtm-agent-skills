@@ -17,9 +17,12 @@ const SKILLS = [
   "lead-routing-audit",
   "pipeline-coverage",
   "pipeline-hygiene",
+  "renewal-calendar",
   "reverse-funnel",
   "sales-capacity",
+  "sales-commission",
   "sales-cycle-length",
+  "snapshot-diff",
   "speed-to-lead-audit",
   "territory-balance",
   "utm-audit",
@@ -41,15 +44,26 @@ const SCRIPTS = {
   "gtm-systems-scorecard": "scorecard.js",
   "sales-capacity": "capacity.js",
   "cac-payback-ltv": "cac-ltv.js",
+  "sales-commission": "commission.js",
+  "snapshot-diff": "diff.js",
+  "renewal-calendar": "renewals.js",
 };
 // A script may also carry a file of fixed content that it loads. The scorecard
 // keeps its thirty questions in one. Such a file holds data and loads nothing.
 // The two calculators each keep their math in one, which loads nothing and
-// is the same file, byte for byte, as in the GTM MCP Server.
-const DATA = { "gtm-systems-scorecard": ["questions.js"], "sales-capacity": ["capacity-plan.js"], "cac-payback-ltv": ["ltv-model.js"] };
+// is the same file, byte for byte, as in the GTM MCP Server. So do the
+// commission, snapshot diff and renewal scripts.
+const DATA = {
+  "gtm-systems-scorecard": ["questions.js"],
+  "sales-capacity": ["capacity-plan.js"],
+  "cac-payback-ltv": ["ltv-model.js"],
+  "sales-commission": ["commission-plan.js"],
+  "snapshot-diff": ["export-diff.js"],
+  "renewal-calendar": ["renewal-calendar.js"],
+};
 const filesOf = (name) => ["common.js", "csv.js", SCRIPTS[name]].concat(DATA[name] || []);
 // The scripts whose answer depends on what day it is. Each takes --today.
-const DATED = ["forecast-check", "lead-routing-audit", "pipeline-coverage", "pipeline-hygiene", "reverse-funnel", "win-loss-summary"];
+const DATED = ["forecast-check", "lead-routing-audit", "pipeline-coverage", "pipeline-hygiene", "renewal-calendar", "reverse-funnel", "win-loss-summary"];
 const read = (...parts) => fs.readFileSync(path.join(root, ...parts), "utf8");
 
 // Runs a function with the clock moved a year and a day on, so a number that
@@ -81,7 +95,7 @@ function parts(name) {
   return { lines: found[1].split("\n"), body: found[2] };
 }
 
-test("there are exactly seventeen skills, each in its own folder", () => {
+test("there are exactly twenty skills, each in its own folder", () => {
   const folders = fs
     .readdirSync(skillsDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -169,7 +183,7 @@ test("each script only loads files from its own folder, so a skill works when co
 test("the copies of csv.js and common.js are byte-identical in every skill", () => {
   ["csv.js", "common.js"].forEach((file) => {
     const copies = Object.keys(SCRIPTS).map((name) => fs.readFileSync(path.join(skillsDir, name, "scripts", file)));
-    assert.equal(copies.length, 15);
+    assert.equal(copies.length, 18);
     copies.forEach((copy, index) => assert.ok(copy.equals(copies[0]), `${Object.keys(SCRIPTS)[index]}/scripts/${file} differs from the first copy`));
   });
 });
@@ -236,7 +250,7 @@ test("every sample output in the README is what the script really prints", () =>
   const readme = read("README.md");
   const runs = Object.fromEntries(Object.keys(SCRIPTS).map((name) => [SCRIPTS[name], name]));
   const pairs = Array.from(readme.matchAll(/```bash\n(node skills\/[^\n]+)\n```\n\n```\n([\s\S]*?)\n```/g));
-  assert.equal(pairs.length, 16);
+  assert.equal(pairs.length, 19);
   const seen = new Set();
   const before = process.cwd();
   process.chdir(root);
