@@ -4,7 +4,7 @@ Changes to this project, newest first. Versions before 0.5.0 are in the commit h
 
 ## 0.7.0 (2026-12-31)
 
-Twenty skills, up from seventeen. Eighteen of them run a script. No existing script, output, saved column or exit code changed.
+Twenty skills, up from seventeen. Eighteen of them run a script. No existing script, output, saved column or exit code changed, except for the fixes listed under Fixed.
 
 ### Added
 
@@ -13,6 +13,25 @@ Twenty skills, up from seventeen. Eighteen of them run a script. No existing scr
 - **snapshot-diff.** Compares two CSV exports of the same records by a record ID column: the records added, removed and changed, the cells that changed for each record as they were and as they are, how many records changed in each column, and the rows left out because they have no ID or repeat one. The script is `diff.js`. The newer file is named first and the older one with `--before`. `--ignore` leaves a column out. `--out` saves one row for each added record, each removed record and each changed cell.
 - **renewal-calendar.** Lays out the renewals in a CSV of accounts month by month for a window, with the amount in each month, the renewals inside a notice period you give with their notice dates, and the rows with a renewal date that is missing, cannot be read, is before the day counted from or is after the window. The script is `renewals.js`. No notice period is assumed, and nothing is called late or at risk. `--out` saves every row with the date as read, its month and its status.
 - Each of the three keeps its math or logic in one file, `commission-plan.js`, `export-diff.js` and `renewal-calendar.js`, which is the same file, byte for byte, in the GTM MCP Server. A new test, `shared-logic.test.js`, is the same in both repositories below its first lines and pins the hash of all three files and the same worked examples.
+
+### Fixed
+
+Fixes from a code review of this version. Some change what is printed or saved.
+
+- **Row numbers are the rows of the file.** Blank rows were dropped before rows were numbered, so "row N" was not row N of a file with blank rows. Every "row N" in a report and every `Row` column of a saved file is now the row a spreadsheet program shows, blank rows counted, in every script. A file with no blank rows gives the same numbers as before.
+- **A saved CSV in a spreadsheet program that splits on semicolons or tabs.** A cell was quoted only for a quote, a comma or a line break, so `x;=cmd` was saved bare and could open as a second cell that starts with `=`. A cell with a semicolon, a tab or a pipe is now quoted, and a cell where any part after a semicolon or a tab would start a formula gets the leading `'`. Cells with none of these are saved as before.
+- **Hidden characters.** Zero width characters (U+200B to U+200D), the invisible operators U+2060 to U+2064, the soft hyphen and the Unicode tag characters U+E0000 to U+E007F are now taken out of everything a script prints, and `--json` escapes them. The direction marks U+061C, U+200E and U+200F and the byte order mark now become spaces in every script, as the three new shared files already did.
+- **sales-commission: below the threshold with bookings below zero.** The rule is unchanged and is the Sales Commission Calculator's: commission is zero whatever the bookings are, including below zero, and nothing is carried forward. The report printed "-$500 not paid" and a band row of +$500 for such a rep. It now says there is nothing to pay and nothing carried forward, and the Clawbacks line states the rule when the plan has a threshold. No figure changed.
+- **sales-commission: thousands written with a dot.** Zeros at the end of an amount were dropped before the decimal places were counted, so `1.200` was read as 1.20 and `45.000` as 45 while `1.234` was left out. The places are now counted as written: an amount with more than two digits after the decimal point is left out and named, as the documents already said. The same holds for a split percent.
+- **sales-commission: a result too large to hold exactly.** A plan and deals whose commission or payout would pass 90,071,992,547,409.91 are refused with a plain message. Before, `--json` could carry a rounded figure such as 9.9999999999999e+25 while the text was exact.
+- **sales-commission: the date and the deal name.** They are accepted and checked but not used in the result. `SKILL.md`, `--help` and the "Dates not kept" line said they were used or shown.
+- **snapshot-diff: an ID header that is all digits.** With both files headed `7,name` and `--id 1`, the older file's ID column was looked up as position 7 and not found. The newer file's ID header is now matched in the older file as text. A position is only for a value you type.
+- **snapshot-diff: two sides shown the same.** A change past character 40, or a tab against a space, printed the same text on both sides. The line now says where the two first differ, with a short piece of each side, or that they differ only in spacing or in characters that do not show. `--json` carries the same in a `difference` key on such a cell.
+- **snapshot-diff: a column named like the other file's ID column.** When the two ID headers differ, a column in one file with the header of the other file's ID column was neither compared nor listed. It is now listed as not compared, with the reason, and `--json` has it under `notComparedBecauseOfAnIdHeader`.
+- **snapshot-diff: `--before-id none`.** It gave a message about a column called `id`. `--id none` and `--before-id none` are now refused in plain words.
+- **renewal-calendar: amounts with more than two decimal places.** They were rounded without a word, and unevenly: 1.005 to 1.00 and 2.675 to 2.68. Cents are now read from the text, and such an amount counts as one that could not be read.
+- **Documents.** The README named six scripts that use today's date and left out `renewals.js`. It now names all seven, as SECURITY.md does. A plan's first tier may leave its `from` out, which the script always allowed and the documents did not say.
+- The five shared files changed, and the hashes pinned in `shared-logic.test.js` and `calculators.test.js` moved with them. They are still the same files, byte for byte, in the GTM MCP Server.
 
 ### The date a script counts from
 

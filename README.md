@@ -83,7 +83,7 @@ Read a skill before you install it. A `SKILL.md` is instructions that your agent
 
 Each command below runs on the bundled sample file from the root of this repository. The output shown is what the script prints for that sample. The figures are examples from made-up data and say nothing about any real team.
 
-Six of the scripts use today's date: `pipeline.js`, `routing.js`, `forecast.js`, `win-loss.js`, `reverse-funnel.js` and `coverage.js`. Every command here that runs one of them passes a fixed `--today`, so the output below is the same on any day you run it. A test runs each command exactly as written, and again with the clock moved a year on, and fails if a single character differs.
+Seven of the scripts use today's date: `pipeline.js`, `routing.js`, `forecast.js`, `win-loss.js`, `reverse-funnel.js`, `coverage.js` and `renewals.js`. Every command here that runs one of them passes a fixed `--today`, so the output below is the same on any day you run it. A test runs each command exactly as written, and again with the clock moved a year on, and fails if a single character differs.
 
 ### pipeline-hygiene
 
@@ -1022,7 +1022,7 @@ Tiers are marginal: each band of bookings is paid at its own tier's rate, and re
   Tier 3: from 150% of quota and up, 2 x the base rate
 Threshold: below 40% of quota nothing is paid. At 40% or above, commission is paid on all bookings, from the first unit.
 Cap: commission from the tiers is capped at 200% of target commission.
-Clawbacks: a deal row with a negative amount lowers the rep's bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance the rep owes.
+Clawbacks: a deal row with a negative amount lowers the rep's bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance the rep owes. A rep below the threshold gets zero commission whatever the bookings are, including below zero, so that rep is paid no commission and no commission below zero is carried forward.
 Rounding: Every amount is held in whole cents. Each band's commission is rounded to the nearest cent, a half away from zero, and the rounded bands are added up. A tier boundary, a split credit, a percent cap and a base rate target are rounded to the cent the same way.
 This is arithmetic on the plan and the deal rows given. It is not payroll, tax or legal advice, and the signed plan document is what counts. It holds no benchmarks and does not say whether a plan or a payout is good.
 
@@ -1062,11 +1062,13 @@ Eli Novak       $8,000  Non-recoverable                       $0          $0    
 ```
 
 - The plan file is a JSON object. `reps` is needed, with a name and a quota for each rep, and so is `on_target_commission` or `base_rate`. `--help` lists every key. A key the script does not know is refused by name.
-- A tier pays the base rate times its multiplier. `tiers_pay` is `marginal` or `retroactive` and is needed when there is more than one tier, because the same plan pays different amounts under each. The second answer in this sample, with `"tiers_pay": "retroactive"`, is $111,930.
-- The threshold is a cliff: below it nothing is paid, and at or above it commission is paid on all bookings from the first unit.
+- The deals file needs a rep and an amount on each row. A split percent is used if it is there. A date and a deal name are accepted and checked but not used in the result: they stay in the file saved with `--out`, and a date that cannot be read is counted and changes nothing.
+- A tier pays the base rate times its multiplier. Tier 1 starts at 0, and its `from` may be left out. `tiers_pay` is `marginal` or `retroactive` and is needed when there is more than one tier, because the same plan pays different amounts under each. The second answer in this sample, with `"tiers_pay": "retroactive"`, is $111,930.
+- The threshold is a cliff: below it nothing is paid, and at or above it commission is paid on all bookings from the first unit. A rep below the threshold gets zero commission whatever the bookings are, including below zero. For such a rep the report says there is nothing to pay and nothing carried forward.
 - A recoverable draw top-up is added to the balance the rep owes. A non-recoverable one is written off. Commission above the draw repays the balance brought forward before it is paid out.
-- A deal row with a negative amount is a clawback. It lowers bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance.
-- Every amount is held in whole cents. An amount with more than two decimal places is left out and named, not rounded. Each band is rounded once, to the nearest cent, a half away from zero.
+- A deal row with a negative amount is a clawback. It lowers bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance, unless the plan has a threshold and the rep is below it: then commission is zero and nothing is carried.
+- Every amount is held in whole cents. An amount with more than two decimal places is left out and named, not rounded. The places are counted as written, zeros included, so `1.200` and `45.000` are left out too: either may be thousands written with a dot. This is the one place the script is stricter than the Sales Commission Calculator, which reads `1.200` as 1.20. Each band is rounded once, to the nearest cent, a half away from zero.
+- A plan and deals whose commission or payout would pass 90,071,992,547,409.91 are refused, because a figure that large cannot be given exactly in `--json`.
 - A deal row is matched to a rep by name, ignoring capitals. A row for a rep who is not in the plan is counted apart and pays nothing.
 - `--out deal-credits.csv` saves every deal row with its credit and what it was counted as. `--limit` sets how many reps have their tier arithmetic listed.
 - The rules are the same as the Sales Commission Calculator, a browser tool by the same author. This sample is that tool's example, and a test holds the numbers to it. The math is in one file, `commission-plan.js`, that is the same file, byte for byte, in the GTM MCP Server. It is not payroll, tax or legal advice, and it holds no benchmarks.
@@ -1126,9 +1128,9 @@ Rows that repeat an ID already seen in the same file, left out: 0 in the older f
   Newer file, row 14
 ```
 
-- A record is known by the text in its ID cell, compared exactly. The ID column is guessed from exact header names such as `ID` or `Account ID`. `--id` names it, and `--before-id` names it in the older file when the header differs there.
-- Every column whose header is in both files is compared, whatever the column order. A column in only one file is listed and not compared. `--ignore` leaves a column out, such as a date stamp that changes on every save.
-- Cells are compared as text with the spaces around them taken off, so `31000` and `31,000` count as a change, as in the sample.
+- A record is known by the text in its ID cell, compared exactly. The ID column is guessed from exact header names such as `ID` or `Account ID`. `--id` names it, by header or by position, and `--before-id` names it in the older file when the header differs there. Without `--before-id` the older file's ID column is the one with the same header text as in the newer file, so a header such as `7` is matched as a name, not read as a position. Neither option takes `none`.
+- Every column whose header is in both files is compared, whatever the column order. A column in only one file is listed and not compared. When the two ID columns have different headers, a column in one file with the header of the other file's ID column is listed as not compared, with that reason. `--ignore` leaves a column out, such as a date stamp that changes on every save.
+- Cells are compared as text with the spaces around them taken off, so `31000` and `31,000` count as a change, as in the sample. A cell is shown up to 40 characters, cleaned. When the two sides of a change are shown the same, the line also says where they first differ, with a short piece of each side around that place, or that they differ only in spacing or in characters that do not show.
 - A row with no ID, and a later row that repeats an ID, is left out, counted and listed by row.
 - `--out differences.csv` saves one row for each added record, each removed record and each changed cell, whole. `--limit` sets how many records of each kind are listed.
 - It says what differs. It does not say why, and it merges nothing. The comparing is in one file, `export-diff.js`, that is the same file, byte for byte, in the GTM MCP Server.
@@ -1196,7 +1198,7 @@ Could not read the renewal date: 2 rows, left out. Rows 18, 19.
 
 - The window starts on `--today` and runs to the end of the last month. `--months` sets how many months, counting the month of that day. The default is 12.
 - `--notice-days` is your notice period. With it, the renewals from that day to that many days after it are listed with their notice dates. Without it there is no notice section, because no period is assumed.
-- A renewal is counted in the month of its renewal date. Amounts are added up as written. A renewal with no amount, or one that could not be read, is still counted.
+- A renewal is counted in the month of its renewal date. Amounts are added up as written, in whole cents read from the text. A renewal with no amount, or one that could not be read, is still counted. An amount with more than two decimal places, such as `1.005` or `1.000`, is not rounded: it counts as an amount that could not be read.
 - A row with no renewal date, or one that could not be read, is left out, counted and listed by row. A row dated before `--today` or after the window is counted on its own line.
 - The renewal date column is guessed from exact header names such as `Renewal Date` or `Contract End Date`. `--account`, `--renewal` and `--amount` name a column.
 - `--out renewals-by-row.csv` saves every row with the date as read, the days from today, its month, its status and its notice date.
@@ -1311,8 +1313,8 @@ node skills/territory-balance/scripts/balance.js skills/territory-balance/sample
 - A script never changes the file it reads.
 - A script writes only when you pass `--out`, only to that path, never over a file it is reading, and never over an existing file unless you pass `--force`.
 - Saved files are created so that only your user account can read them.
-- Text from your file is cleaned of terminal control characters before it is printed.
-- In a saved CSV, a cell that a spreadsheet would run as a formula gets a leading `'` so it shows as text.
+- Text from your file is cleaned before it is printed: terminal control characters and text-direction characters become spaces, and characters that show nothing (zero width characters, the soft hyphen and the Unicode tag characters) are taken out.
+- In a saved CSV, a cell that a spreadsheet would run as a formula gets a leading `'` so it shows as text. So does a cell where a part after a semicolon or a tab would start a formula, and a cell with a comma, a semicolon, a tab or a pipe is quoted, so a spreadsheet program set to another separator does not split it.
 - No dependencies, no install scripts, no telemetry, no account.
 - The one exception to "no network" is the crm-dedupe skill. It asks the agent to run `npx`, which downloads the Dedupe CLI from GitHub the first time. The skill tells the agent to say so before it runs.
 
@@ -1323,7 +1325,7 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 - The scripts read CSV files, comma, semicolon, tab or pipe separated, saved as UTF-8. They do not read .xlsx. `utm.js` also reads a plain text file of links.
 - Files up to 50 MB and 500,000 rows. A larger file is refused, not read in part. `capacity.js` and `cac-ltv.js` read a JSON file of numbers up to 64 KB, and so is the plan file of `commission.js`.
 - They read exports. They do not connect to your CRM and cannot change it.
-- Blank rows are skipped. Row numbers count the rows that are not blank, with the header as row 1, so they match your spreadsheet when it has no blank rows.
+- Blank rows are skipped and still counted. Row numbers are the rows of the file, the way a spreadsheet program numbers them: a blank row counts, and a cell with a line break inside quotes is still one row. So "row 7" in a report or in the `Row` column of a saved file is row 7 of your file, with the header on row 1 unless blank rows come before it.
 - Dates are read in two forms: `2026-03-09` and `3/9/2026`, each with an optional time. Other forms, such as "March 9", a two-digit year or a spreadsheet day count, are counted as unreadable and left out. `3/4/2026` is read month first unless you pass `--day-first`. `coverage.js` reads more forms and works the order out from the file. See its section above. `renewals.js` reads the same two forms, and wants the year in four digits and the ISO form with two-digit months and days.
 - No time zones are applied. If two timestamp columns come from systems in different zones, the gap between them is off by that difference.
 - Amounts are read with a comma as the thousands mark and a period as the decimal mark. `coverage.js` also reads a comma as the decimal mark and a currency code. Currencies are not converted. Totals over a file that mixes currencies mean nothing.
