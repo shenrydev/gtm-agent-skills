@@ -2,6 +2,29 @@
 
 Changes to this project, newest first. Versions before 0.5.0 are in the commit history.
 
+## 0.7.0 (2026-12-31)
+
+Twenty skills, up from seventeen. Eighteen of them run a script. No existing script, output, saved column or exit code changed.
+
+### Added
+
+- **sales-commission.** Works out what each rep is paid under a commission plan, from a plan file and a CSV of closed deals: tiers as multipliers of a base rate, paid marginally or retroactively, a threshold that works as a cliff, a cap as an amount or as a percent of target commission, a recoverable or non-recoverable draw, a balance brought forward, split credit, and clawbacks as deal rows with a negative amount. The script is `commission.js`. Every amount is held in whole cents, and there is one rounding rule: to the nearest cent, a half away from zero. An amount with more than two decimal places is left out and named, not rounded. `--out` saves every deal row with its credit and what it was counted as.
+- The rules are those of the Sales Commission Calculator, a browser tool by the same author. The math was written again for Node and is not a copy of the browser file. A test holds the sample to that tool's example: a total payout of $101,930 on $1,427,833.34 of bookings with marginal tiers, and $111,930 with retroactive tiers.
+- **snapshot-diff.** Compares two CSV exports of the same records by a record ID column: the records added, removed and changed, the cells that changed for each record as they were and as they are, how many records changed in each column, and the rows left out because they have no ID or repeat one. The script is `diff.js`. The newer file is named first and the older one with `--before`. `--ignore` leaves a column out. `--out` saves one row for each added record, each removed record and each changed cell.
+- **renewal-calendar.** Lays out the renewals in a CSV of accounts month by month for a window, with the amount in each month, the renewals inside a notice period you give with their notice dates, and the rows with a renewal date that is missing, cannot be read, is before the day counted from or is after the window. The script is `renewals.js`. No notice period is assumed, and nothing is called late or at risk. `--out` saves every row with the date as read, its month and its status.
+- Each of the three keeps its math or logic in one file, `commission-plan.js`, `export-diff.js` and `renewal-calendar.js`, which is the same file, byte for byte, in the GTM MCP Server. A new test, `shared-logic.test.js`, is the same in both repositories below its first lines and pins the hash of all three files and the same worked examples.
+
+### The date a script counts from
+
+- `renewals.js` takes `--today` like the six other scripts that count days. Leave it out and it uses this machine's date and says so on the "Today" line. That is the practice of this pack. The shared file itself never reads the clock: it does its day arithmetic by hand and is always given the day to count from. Every command shown for it passes a fixed `--today`.
+
+### Security
+
+- The guard tests cover the three new scripts: no network, no shell, no code built from text, no write outside `--out`, hostile headers and cells, a 1 MB cell, formula cells in the saved file, and oversized input. Each got its own hostile input in the tests that hold one for every script.
+- `commission-plan.js`, `export-diff.js` and `renewal-calendar.js` load nothing. Only `commission.js`, `diff.js` and `renewals.js` load them. The guard tests were widened to allow exactly those three files beside `questions.js`, `capacity-plan.js` and `ltv-model.js`, and the pinned count of script files went from forty-eight to sixty.
+- The pinned counts in the guard tests moved with the new files and nothing else: sample files from 20 to 25, skills from seventeen to twenty, scripts from fifteen to eighteen, and the scripts that take `--today` from six to seven.
+- The plan file of `commission.js` is checked strictly: a fixed list of keys at the top, in every tier and for every rep, so `__proto__` and any unknown key are refused by name, a limit of 64 KB, and a top and a bottom for every number. The plan file and the older export of `diff.js` count as files being read, so `--out` can never replace them.
+
 ## 0.6.0 (2026-12-30)
 
 Seventeen skills, up from fifteen. Fifteen of them run a script. This version also has fixes from a code review, and some of them change results.

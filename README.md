@@ -2,13 +2,13 @@
 
 [![Tests](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml/badge.svg)](https://github.com/shenrydev/gtm-agent-skills/actions/workflows/test.yml)
 
-Seventeen skills that teach a coding agent common go-to-market operations jobs.
+Twenty skills that teach a coding agent common go-to-market operations jobs.
 
 A skill is a folder with a `SKILL.md` file that tells an agent when to do a job and exactly how to do it. Some skills also carry a small script, so the agent runs tested code and reports real numbers, and does not make the arithmetic up.
 
-These work with Claude Code and with other agents that read the `SKILL.md` format. Fifteen of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
+These work with Claude Code and with other agents that read the `SKILL.md` format. Eighteen of the skills run a script on a file you name. The scripts have no dependencies, make no network calls, and never change your file. You can also run them yourself with no agent at all.
 
-## The seventeen skills
+## The twenty skills
 
 | Skill | What it does | Runs |
 |---|---|---|
@@ -27,6 +27,9 @@ These work with Claude Code and with other agents that read the `SKILL.md` forma
 | [gtm-systems-scorecard](skills/gtm-systems-scorecard) | Walks you through thirty questions about your go-to-market systems, scores six areas, ranks the gaps and writes a 90 day plan. | `scorecard.js` |
 | [sales-capacity](skills/sales-capacity) | Works out what your team is expected to book month by month from your own quota, attainment, ramp, attrition and hiring plan, the gap to a target, the hires that close it and the latest month each can start. | `capacity.js` |
 | [cac-payback-ltv](skills/cac-payback-ltv) | Works out CAC, payback and lifetime value from your own numbers, with every definition stated: what is counted in CAC, payback on margin and on revenue, the break-even month, and lifetime value capped, uncapped and discounted. | `cac-ltv.js` |
+| [sales-commission](skills/sales-commission) | Works out what each rep is paid under a commission plan from your plan and a CSV of closed deals, in exact cents: tiers paid marginally or retroactively, a threshold, a cap, draws, a balance brought forward and clawbacks, with the arithmetic of every band. | `commission.js` |
+| [snapshot-diff](skills/snapshot-diff) | Compares two exports of the same records by a record ID column: the records added, removed and changed, with the cells that changed as they were and as they are. | `diff.js` |
+| [renewal-calendar](skills/renewal-calendar) | Lays out renewals month by month for a window, with the amount in each month, the renewals inside a notice period you give, and the rows with a missing or unreadable renewal date. | `renewals.js` |
 | [crm-dedupe](skills/crm-dedupe) | Finds and merges duplicate records with the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli). | the CLI, through `npx` |
 | [cold-email-review](skills/cold-email-review) | Reviews an outbound email against a checklist and returns a rewrite. | nothing, text only |
 
@@ -996,6 +999,209 @@ The arithmetic
 - `--out margin-curve.csv` saves every month of the curve. `--limit` sets how many months are listed.
 - The math is the same as the [CAC Payback and LTV Calculator](https://github.com/shenrydev/cac-payback-ltv-calculator), a browser tool by the same author. This sample is that tool's example, and a test holds the numbers to it. It is in one file, `ltv-model.js`, that is the same file, byte for byte, in the GTM MCP Server. It holds no benchmarks and no targets, and it does not say what a good figure is.
 
+### sales-commission
+
+With the skill installed, ask the agent what a rep or the team is owed. It asks for your plan terms, writes them to a small JSON file, shows it to you, and runs the script on it with your CSV of closed deals. A made-up plan and made-up deals are included:
+
+```bash
+node skills/sales-commission/scripts/commission.js skills/sales-commission/sample/deals.csv --plan skills/sales-commission/sample/plan.json --limit 3
+```
+
+```
+File: skills/sales-commission/sample/deals.csv
+Plan file: skills/sales-commission/sample/plan.json
+Answer: Total payout $101,930 on $1,427,833.34 of bookings, about 7.14% of bookings. 5 reps, marginal tiers.
+Plan: Q3 2027, made up
+Deal rows: 14 given, 14 counted, 0 left out, 0 for a rep who is not in the plan
+Columns used: rep (rep), amount (amount), split (split), date (date), deal (deal)
+Period: one quarter. Every quota, on-target amount and draw is for this one quarter. Nothing is prorated.
+Commission basis: on-target commission. A rep's base rate is the rep's on-target commission / the rep's quota. The plan's on-target commission is $20,000. 1 rep has an on-target amount of their own.
+Tiers are marginal: each band of bookings is paid at its own tier's rate, and reaching a tier changes nothing below it.
+  Tier 1: from 0% of quota up to 100%, 1 x the base rate
+  Tier 2: from 100% of quota up to 150%, 1.5 x the base rate
+  Tier 3: from 150% of quota and up, 2 x the base rate
+Threshold: below 40% of quota nothing is paid. At 40% or above, commission is paid on all bookings, from the first unit.
+Cap: commission from the tiers is capped at 200% of target commission.
+Clawbacks: a deal row with a negative amount lowers the rep's bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance the rep owes.
+Rounding: Every amount is held in whole cents. Each band's commission is rounded to the nearest cent, a half away from zero, and the rounded bands are added up. A tier boundary, a split credit, a percent cap and a base rate target are rounded to the cent the same way.
+This is arithmetic on the plan and the deal rows given. It is not payroll, tax or legal advice, and the signed plan document is what counts. It holds no benchmarks and does not say whether a plan or a payout is good.
+
+Team
+Bookings                        $1,427,833.34
+Team attainment                       101.99%
+Commission, marginal tiers            $90,930
+Total payout                         $101,930
+Cost of commission          7.14% of bookings
+
+By rep, marginal tiers
+Rep                  Quota       Bookings  Attainment  From the tiers  Threshold or cap                          Commission  Draw and balance                         Payout  Effective rate
+Ana Okafor        $300,000    $339,166.67     113.06%      $23,916.67  None                                      $23,916.67  None                                 $23,916.67           7.05%
+Ben Castillo      $300,000        $96,000         32%          $6,400  Below the 40% threshold: $6,400 not paid          $0  Draw top-up $6,000, recoverable          $6,000           6.25%
+Chidi Larsen      $400,000       $760,000        190%         $66,300  Capped at $52,000: $14,300 taken off         $52,000  None                                    $52,000           6.84%
+Dana Whitfield    $250,000    $187,666.67      75.07%      $15,013.33  None                                      $15,013.33  $3,000 of the balance recovered      $12,013.33            6.4%
+Eli Novak         $150,000        $45,000         30%          $6,000  Below the 40% threshold: $6,000 not paid          $0  Draw top-up $8,000, not recoverable      $8,000          17.78%
+Team, 5 reps    $1,400,000  $1,427,833.34     101.99%        $117,630  $26,700 not paid                             $90,930  Top-ups $14,000, recovered $3,000      $101,930           7.14%
+
+Commission by tier, marginal tiers
+Rep           Tier and band                 Bookings in the band  Rate         Arithmetic                                           Commission
+Ana Okafor    Tier 1: $0 to $300,000                    $300,000  about 6.67%  $300,000 x ($20,000 / $300,000) x 1 = $20,000           $20,000
+Ana Okafor    Tier 2: $300,000 to $450,000            $39,166.67  10%          $39,166.67 x ($20,000 / $300,000) x 1.5 = $3,916.67   $3,916.67
+Ben Castillo  Tier 1: $0 to $300,000                     $96,000  about 6.67%  $96,000 x ($20,000 / $300,000) x 1 = $6,400              $6,400
+Ben Castillo  Below the threshold                                              32% is below 40%, so nothing is paid                    -$6,400
+Chidi Larsen  Tier 1: $0 to $400,000                    $400,000  6.5%         $400,000 x ($26,000 / $400,000) x 1 = $26,000           $26,000
+Chidi Larsen  Tier 2: $400,000 to $600,000              $200,000  9.75%        $200,000 x ($26,000 / $400,000) x 1.5 = $19,500         $19,500
+Chidi Larsen  Tier 3: $600,000 and up                   $160,000  13%          $160,000 x ($26,000 / $400,000) x 2 = $20,800           $20,800
+Chidi Larsen  Cap                                                              Commission is capped at $52,000                        -$14,300
+Capped: tier arithmetic for 2 more reps is not shown.
+
+Draws and balances
+Rep               Draw  Draw type        Balance brought forward  Commission  Top-up paid  Recovered  Written off  Balance carried forward      Payout
+Ben Castillo    $6,000  Recoverable                           $0          $0       $6,000         $0           $0                   $6,000      $6,000
+Dana Whitfield  $5,000  Recoverable                       $3,000  $15,013.33           $0     $3,000           $0                       $0  $12,013.33
+Eli Novak       $8,000  Non-recoverable                       $0          $0       $8,000         $0       $8,000                       $0      $8,000
+```
+
+- The plan file is a JSON object. `reps` is needed, with a name and a quota for each rep, and so is `on_target_commission` or `base_rate`. `--help` lists every key. A key the script does not know is refused by name.
+- A tier pays the base rate times its multiplier. `tiers_pay` is `marginal` or `retroactive` and is needed when there is more than one tier, because the same plan pays different amounts under each. The second answer in this sample, with `"tiers_pay": "retroactive"`, is $111,930.
+- The threshold is a cliff: below it nothing is paid, and at or above it commission is paid on all bookings from the first unit.
+- A recoverable draw top-up is added to the balance the rep owes. A non-recoverable one is written off. Commission above the draw repays the balance brought forward before it is paid out.
+- A deal row with a negative amount is a clawback. It lowers bookings before the tiers are applied. Commission below zero is never taken out of a payout. It is carried forward as a balance.
+- Every amount is held in whole cents. An amount with more than two decimal places is left out and named, not rounded. Each band is rounded once, to the nearest cent, a half away from zero.
+- A deal row is matched to a rep by name, ignoring capitals. A row for a rep who is not in the plan is counted apart and pays nothing.
+- `--out deal-credits.csv` saves every deal row with its credit and what it was counted as. `--limit` sets how many reps have their tier arithmetic listed.
+- The rules are the same as the Sales Commission Calculator, a browser tool by the same author. This sample is that tool's example, and a test holds the numbers to it. The math is in one file, `commission-plan.js`, that is the same file, byte for byte, in the GTM MCP Server. It is not payroll, tax or legal advice, and it holds no benchmarks.
+
+### snapshot-diff
+
+With the skill installed, ask the agent what changed between two exports. Two made-up exports of the same accounts are included. The newer file is named first:
+
+```bash
+node skills/snapshot-diff/scripts/diff.js skills/snapshot-diff/sample/after.csv --before skills/snapshot-diff/sample/before.csv --ignore Modified --limit 3
+```
+
+```
+File: skills/snapshot-diff/sample/after.csv
+Older file: skills/snapshot-diff/sample/before.csv
+Records: 12 in the older file, 12 in the newer file
+Columns used: Account ID (record ID)
+Compared: 5 columns that are in both files: Account Name, Owner, Stage, Amount, Close Date
+Only in the newer file, so not compared: Next Step
+Left out as asked: Modified
+Records are matched by the ID column alone, and IDs are compared exactly. Cells are compared as text, so the same value written two ways counts as a change. This describes the two files. It does not say why anything changed.
+
+Added: 2 (in the newer file only)
+Removed: 2 (in the older file only)
+Changed: 6 (in both, with at least one compared cell that differs)
+Unchanged: 4
+
+Changes by column
+Column      Records changed
+Stage                     3
+Amount                    2
+Close Date                2
+Owner                     1
+
+Changed records (row in the older file, row in the newer file)
+  A-1001  row 2, row 2
+    Stage: "Proposal" became "Negotiation"
+  A-1003  row 4, row 4
+    Stage: "Negotiation" became "Closed Won"
+    Amount: "65000" became "61000"
+    Close Date: "2027-02-26" became "2027-01-15"
+  A-1004  row 5, row 5
+    Owner: "Chidi Larsen" became "Dana Whitfield"
+Capped: 3 more changed records are not shown.
+
+Added records (row in the newer file)
+  A-1013  row 12  Maple Example Co | Chidi Larsen | Qualification
+  A-1014  row 13  Nutmeg Example Co | Eli Novak | Discovery
+
+Removed records (row in the older file)
+  A-1006  row 7  Fir Example Co | Ben Castillo | Qualification
+  A-1012  row 13  Larch Example Co | Ben Castillo | Discovery
+
+Rows with no ID, left out: 0 in the older file, 1 in the newer file.
+  Newer file, row 15
+Rows that repeat an ID already seen in the same file, left out: 0 in the older file, 1 in the newer file. The first row with an ID is the one compared.
+  Newer file, row 14
+```
+
+- A record is known by the text in its ID cell, compared exactly. The ID column is guessed from exact header names such as `ID` or `Account ID`. `--id` names it, and `--before-id` names it in the older file when the header differs there.
+- Every column whose header is in both files is compared, whatever the column order. A column in only one file is listed and not compared. `--ignore` leaves a column out, such as a date stamp that changes on every save.
+- Cells are compared as text with the spaces around them taken off, so `31000` and `31,000` count as a change, as in the sample.
+- A row with no ID, and a later row that repeats an ID, is left out, counted and listed by row.
+- `--out differences.csv` saves one row for each added record, each removed record and each changed cell, whole. `--limit` sets how many records of each kind are listed.
+- It says what differs. It does not say why, and it merges nothing. The comparing is in one file, `export-diff.js`, that is the same file, byte for byte, in the GTM MCP Server.
+
+### renewal-calendar
+
+With the skill installed, ask the agent which renewals are coming up. A made-up export is included:
+
+```bash
+node skills/renewal-calendar/scripts/renewals.js skills/renewal-calendar/sample/renewals.csv --today 2027-02-15 --notice-days 60 --limit 5
+```
+
+```
+File: skills/renewal-calendar/sample/renewals.csv
+Today: 2027-02-15
+Rows: 20 (15 in the window, 1 before the as-of date, 1 after the window, 1 with no renewal date, 2 with a renewal date that could not be read)
+As of: 2027-02-15
+Window: 2027-02-15 to 2028-01-31 (12 months, counting the month of the as-of date)
+Columns used: Account (account), Renewal Date (renewal date), ARR (amount)
+Dates: read as written, month first for dates like 3/4/2026. A time after a date is not used.
+A renewal is counted in the month of its renewal date, and amounts are added up as written, with no currency changed. Nothing here says whether a renewal is late, at risk or likely. The notice period is the one given, and none is assumed.
+
+Renewals by month
+Month     Renewals      Amount
+Feb 2027         2      48,008
+Mar 2027         3     156,000
+Apr 2027         2      45,500
+May 2027         1   64,000.50
+Jun 2027         2      92,000
+Jul 2027         0           0
+Aug 2027         1      41,000
+Sep 2027         1      15,000
+Oct 2027         0           0
+Nov 2027         1      72,000
+Dec 2027         1      33,000
+Jan 2028         1      58,000
+Total           15  624,508.50
+Feb 2027 is counted from 2027-02-15, not from the first of the month.
+In the window, 1 renewal has no amount and 1 has an amount that could not be read. They are counted with no amount.
+
+Inside the notice period given, 60 days, which is a renewal date from 2027-02-15 to 2027-04-16: 6 renewals, 231,508
+The notice date is the renewal date less 60 days. Days are counted from the as-of date.
+  row 20  2027-02-15   0 days  notice date 2026-12-17  Spruce Example Co    8
+  row 2   2027-02-20   5 days  notice date 2026-12-22  Alder Example Co     48,000
+  row 3   2027-03-05  18 days  notice date 2027-01-04  Birch Example Co     36,000
+  row 21  2027-03-10  23 days  notice date 2027-01-09  Tamarack Example Co  (amount not read)
+  row 4   2027-03-31  44 days  notice date 2027-01-30  Cedar Example Co     120,000
+Capped: 1 more renewal inside the notice period is not shown.
+
+In the window, soonest first: 15 renewals, 624,508.50
+  row 20  2027-02-15   0 days  Spruce Example Co    8
+  row 2   2027-02-20   5 days  Alder Example Co     48,000
+  row 3   2027-03-05  18 days  Birch Example Co     36,000
+  row 21  2027-03-10  23 days  Tamarack Example Co  (amount not read)
+  row 4   2027-03-31  44 days  Cedar Example Co     120,000
+Capped: 10 more renewals in the window are not shown.
+
+Renewal date before the as-of date, not in the window: 1 row, 30,000
+  row 16  2027-01-31  -15 days  Oak Example Co  30,000
+
+Renewal date after the window: 1 row, 26,000. Not listed.
+No renewal date: 1 row, left out. Row 17.
+Could not read the renewal date: 2 rows, left out. Rows 18, 19.
+```
+
+- The window starts on `--today` and runs to the end of the last month. `--months` sets how many months, counting the month of that day. The default is 12.
+- `--notice-days` is your notice period. With it, the renewals from that day to that many days after it are listed with their notice dates. Without it there is no notice section, because no period is assumed.
+- A renewal is counted in the month of its renewal date. Amounts are added up as written. A renewal with no amount, or one that could not be read, is still counted.
+- A row with no renewal date, or one that could not be read, is left out, counted and listed by row. A row dated before `--today` or after the window is counted on its own line.
+- The renewal date column is guessed from exact header names such as `Renewal Date` or `Contract End Date`. `--account`, `--renewal` and `--amount` name a column.
+- `--out renewals-by-row.csv` saves every row with the date as read, the days from today, its month, its status and its notice date.
+- It does not say whether a renewal is late, at risk or likely. The calendar is in one file, `renewal-calendar.js`, that is the same file, byte for byte, in the GTM MCP Server, and it does its day arithmetic by hand so the same file and date always give the same answer.
+
 ### crm-dedupe
 
 This skill has no script of its own. It teaches the agent to run the [Dedupe CLI](https://github.com/shenrydev/dedupe-cli), which `npx` downloads from GitHub the first time. The CLI itself makes no network calls. A small sample file is included:
@@ -1039,13 +1245,13 @@ The agent answers under four headings: what works, what to change, a rewritten v
 
 ## Use the scripts without an agent
 
-The fifteen scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
+The eighteen scripts are plain Node programs. Run them from a clone of this repository, or from wherever you copied a skill folder.
 
 ```bash
 node skills/pipeline-hygiene/scripts/pipeline.js --help
 ```
 
-Every script takes one input file and has the same core options. For `capacity.js` and `cac-ltv.js` the file is a small JSON file of your own numbers:
+Every script takes one input file and has the same core options. For `capacity.js` and `cac-ltv.js` the file is a small JSON file of your own numbers. `commission.js` also takes its plan with `--plan`, and `diff.js` takes the older export with `--before`:
 
 | Option | What it does |
 |---|---|
@@ -1115,13 +1321,13 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 ## Limits
 
 - The scripts read CSV files, comma, semicolon, tab or pipe separated, saved as UTF-8. They do not read .xlsx. `utm.js` also reads a plain text file of links.
-- Files up to 50 MB and 500,000 rows. A larger file is refused, not read in part. `capacity.js` and `cac-ltv.js` read a JSON file of numbers up to 64 KB.
+- Files up to 50 MB and 500,000 rows. A larger file is refused, not read in part. `capacity.js` and `cac-ltv.js` read a JSON file of numbers up to 64 KB, and so is the plan file of `commission.js`.
 - They read exports. They do not connect to your CRM and cannot change it.
 - Blank rows are skipped. Row numbers count the rows that are not blank, with the header as row 1, so they match your spreadsheet when it has no blank rows.
-- Dates are read in two forms: `2026-03-09` and `3/9/2026`, each with an optional time. Other forms, such as "March 9", a two-digit year or a spreadsheet day count, are counted as unreadable and left out. `3/4/2026` is read month first unless you pass `--day-first`. `coverage.js` reads more forms and works the order out from the file. See its section above.
+- Dates are read in two forms: `2026-03-09` and `3/9/2026`, each with an optional time. Other forms, such as "March 9", a two-digit year or a spreadsheet day count, are counted as unreadable and left out. `3/4/2026` is read month first unless you pass `--day-first`. `coverage.js` reads more forms and works the order out from the file. See its section above. `renewals.js` reads the same two forms, and wants the year in four digits and the ISO form with two-digit months and days.
 - No time zones are applied. If two timestamp columns come from systems in different zones, the gap between them is off by that difference.
 - Amounts are read with a comma as the thousands mark and a period as the decimal mark. `coverage.js` also reads a comma as the decimal mark and a currency code. Currencies are not converted. Totals over a file that mixes currencies mean nothing.
-- `pipeline.js`, `routing.js`, `forecast.js` and `coverage.js` count days from `--today`, and `win-loss.js` counts no deal closed after it. `reverse-funnel.js` uses it only to say that a create by date has passed, and only when you give `--start`. Leave it out and they use your machine's date and say so on the "Today" line.
+- `pipeline.js`, `routing.js`, `forecast.js` and `coverage.js` count days from `--today`, and `win-loss.js` counts no deal closed after it. `reverse-funnel.js` uses it only to say that a create by date has passed, and only when you give `--start`. `renewals.js` counts its window and its notice period from it. Leave it out and they use your machine's date and say so on the "Today" line.
 - `pipeline.js` knows only what the export holds. It cannot tell whether a deal is real.
 - `response-times.js` cannot see a call or message that was never logged in the file.
 - `score.js` adds up points you chose. It does not learn from outcomes and does not predict who will buy.
@@ -1134,6 +1340,9 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 - `coverage.js` assumes the future closes like the past. One win rate and one cycle length stand in for every deal, a row is left out as closed by its stage name alone, and the owner table does not know what each owner has already closed.
 - `capacity.js` is arithmetic on the numbers you give. It counts reps in fractions, spreads attrition evenly over the year, books a rep's deals in the month the capacity exists, and knows nothing about pipeline, territories or the time it takes to recruit. It is not a forecast.
 - `cac-ltv.js` works on averages for one period. Churn is logo churn and stays the same every month, as does expansion. It does not split by segment or cohort, and it does not say what a good figure is.
+- `commission.js` is arithmetic on the plan and the deals you give. It has tiers as multipliers of one base rate, one threshold, one cap, a draw and a balance. It has no accelerators by product, no payment on cash received and no proration, and it reads at most 6 tiers and 50 reps. It is not payroll, tax or legal advice.
+- `diff.js` matches records by one ID column and compares cells as text. A record whose ID changed shows as one removed and one added. A change made and undone between the two exports is not seen. Both files are held in memory, each up to the size limit.
+- `renewals.js` reads dates and adds up amounts. It does not know whether a past renewal date means renewed or lapsed, what the notice clause in a contract says, or whether a contract renews by itself. Amounts in more than one currency are added up as they are.
 - `scorecard.js` scores the answers it is given. It cannot check that an answer is true, it has no data about any other company, and its ranking uses fixed weights that may not match your priorities.
 - `forecast.js` checks whether a record supports its forecast category. It is not a forecast. A tidy record can still be a deal that does not close.
 - `utm.js` does not check that a link loads, where it leads, or what your reporting tool does with a value. It flags placeholder values in curly braces as unusual characters.
@@ -1146,7 +1355,7 @@ Tests enforce each of these. See [SECURITY.md](SECURITY.md).
 node --test
 ```
 
-There is no build step and nothing to install. The shared helpers `csv.js` and `common.js` are copied into each skill that has a script, so each folder works alone. A test fails if the copies differ. The scorecard skill also carries `questions.js`, a file of its thirty questions that holds data and loads nothing. The two calculator skills each carry their math in one file that loads nothing, `capacity-plan.js` and `ltv-model.js`. Each is the same file as in the GTM MCP Server, and a test pins its hash.
+There is no build step and nothing to install. The shared helpers `csv.js` and `common.js` are copied into each skill that has a script, so each folder works alone. A test fails if the copies differ. The scorecard skill also carries `questions.js`, a file of its thirty questions that holds data and loads nothing. The two calculator skills each carry their math in one file that loads nothing, `capacity-plan.js` and `ltv-model.js`. The commission, snapshot diff and renewal skills each carry theirs the same way, in `commission-plan.js`, `export-diff.js` and `renewal-calendar.js`. Each of the five is the same file as in the GTM MCP Server, and a test pins its hash.
 
 ## More free GTM tools
 
