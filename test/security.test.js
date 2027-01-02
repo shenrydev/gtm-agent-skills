@@ -665,7 +665,10 @@ test("formula cells are made safe in every saved file, and plain numbers and pho
     // The link checker trims each link, and the balance report trims each owner name,
     // so a leading tab is gone before the cell is saved.
     FORMULAS.forEach((formula) => {
-      const wanted = "'" + (name === "utm-audit" || name === "territory-balance" ? formula.trim() : formula);
+      // A cell that opens with a tab is marked as a whole, and the part after the tab is marked too,
+      // so a program that splits on tabs does not find a formula there.
+      const typed = name === "utm-audit" || name === "territory-balance" ? formula.trim() : formula;
+      const wanted = typed.startsWith("\t") ? "'\t'" + typed.slice(1) : "'" + typed;
       assert.ok(saved.rows.some((row) => row.includes(wanted)), `${name} lost ${JSON.stringify(formula)}`);
     });
     // The raw file has no line that starts a cell with a formula character either.
