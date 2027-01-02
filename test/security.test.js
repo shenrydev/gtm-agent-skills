@@ -991,8 +991,8 @@ test("the documents carry no sales language, no markup and no outside links", ()
   // its sibling, the other tools in the series, the author's tools pages and the Node.js site.
   links
     .filter((link) => !/^https:\/\/[a-z.]+\.example($|[\/"])/.test(link))
-    .forEach((link) => assert.match(link, /^https:\/\/(github\.com\/shenrydev\/(gtm-agent-skills|dedupe-cli)\b|github\.com\/shenrydev\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|Dedupe-CLI|GTMMCPserver|RevOpspluginforClaudeCode|awesome-gtm-engineering|agent-guardrail-starter|GTM-Systems-Scorecard|ICP-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator|sales-commission-calculator)$|seankhenry\.com\/tools(\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering|agent-guardrail-starter|gtm-systems-scorecard|icp-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator|sales-commission-calculator))?$|nodejs\.org$)/, link));
-  assert.equal(links.filter((link) => link.includes("seankhenry.com")).length, 18);
+    .forEach((link) => assert.match(link, /^https:\/\/(github\.com\/shenrydev\/(gtm-agent-skills|dedupe-cli)\b|github\.com\/shenrydev\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|Dedupe-CLI|GTMMCPserver|RevOpspluginforClaudeCode|awesome-gtm-engineering|agent-guardrail-starter|GTM-Systems-Scorecard|ICP-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator|sales-commission-calculator|discount-impact-calculator|outbound-math-calculator)$|seankhenry\.com\/tools(\/(speed-to-lead-calculator|crm-dedupe-auditor|rev-share-payout-calculator|dedupe-cli|gtm-agent-skills|gtm-mcp-server|revops-plugin|awesome-gtm-engineering|agent-guardrail-starter|gtm-systems-scorecard|icp-account-scorer|reverse-funnel-calculator|pipeline-coverage-calculator|account-research-brief|call-transcript-to-crm-notes|sales-capacity-planner|cac-payback-ltv-calculator|sales-commission-calculator|discount-impact-calculator|outbound-math-calculator))?$|nodejs\.org$)/, link));
+  assert.equal(links.filter((link) => link.includes("seankhenry.com")).length, 20);
   // The table of the other tools lists every tool in the series but this one.
   const rows = read("README.md").split("## More free GTM tools")[1].split("\n").filter((line) => /^\| \[/.test(line));
   assert.deepEqual(rows.map((line) => /^\| \[([^\]]+)\]/.exec(line)[1]), [
@@ -1013,6 +1013,8 @@ test("the documents carry no sales language, no markup and no outside links", ()
     "Sales Capacity Planner",
     "CAC Payback and LTV Calculator",
     "Sales Commission Calculator",
+    "Discount Impact Calculator",
+    "Outbound Math Calculator",
   ]);
   rows.forEach((line) => assert.match(line, /^\| \[[^\]]+\]\(https:\/\/seankhenry\.com\/tools\/[a-z-]+\) \| [^|]+ \| \[Source\]\(https:\/\/github\.com\/shenrydev\/[A-Za-z-]+\) \|$/, line));
   // No count of the tools or of another tool's features, which goes stale when one is added.
